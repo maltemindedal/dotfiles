@@ -55,4 +55,3 @@ There is no CI. `sh tests/check.sh` is the whole gate before every commit and PR
 ## Cloud environments
 
 - **Claude Code cloud** runs only the setup script pasted into the environment, a copy of `claude/cloud-setup.sh`. After editing that script, or a file it mirrors, tell the owner to paste it into the environment again. It is bash without `set -e` on purpose: a failed step prints a skip line and the script still exits 0, so it never blocks a session. Keep secrets out of it, because the environment stores it in plain text.
-- **Cursor Cloud** runs `sh .cursor/cloud-install.sh`, which installs `zsh` and `shellcheck` from apt and `pwsh` only on amd64 Ubuntu 22.04 and 24.04 (`verify.sh` skips the PowerShell parse elsewhere). Do not add version pins or a CI workflow to it. `tests/cloud_install_test.sh` checks the host classification.

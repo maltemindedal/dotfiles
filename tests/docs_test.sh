@@ -184,5 +184,14 @@ listed "architecture overview: maps every file install.sh merges" \
 listed "architecture overview: lists every file in shell/, git/, ssh/, agents/, claude/, codex/, cursor/ and github/" \
   "$(git ls-files shell git ssh agents claude codex cursor github | sed 's|.*/|  |; s/$/ /')" "$(cat docs/architecture/overview.md)"
 
+# --- AGENTS.md names only repo paths that exist ---
+# A backticked token shaped like a relative path (dir/file, no spaces or
+# placeholders) must exist, so an entry for a deleted file cannot linger.
+AGENT_PATHS=$(grep -o '`[^` ]*`' AGENTS.md | tr -d '`' | grep -E '^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)+/?$' | sort -u)
+gone=$(printf '%s\n' "$AGENT_PATHS" | while IFS= read -r p; do [ -e "$p" ] || printf ' [%s]' "$p"; done)
+if [ -z "$AGENT_PATHS" ]; then fail "AGENTS.md: every repo path it names exists: found nothing to check"
+elif [ -n "$gone" ]; then fail "AGENTS.md: every repo path it names exists; missing:$gone"
+else pass "AGENTS.md: every repo path it names exists"; fi
+
 echo
 if [ "$fails" -eq 0 ]; then echo "all docs tests passed"; else echo "$fails docs test(s) failed"; exit 1; fi
