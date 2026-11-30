@@ -22,3 +22,5 @@ Write the name in lowercase.
 Never start it with a model or harness name, and never put an agent name or a timestamp in it.
 Rename an existing branch only when I ask, with one exception.
 Before you first push a branch the app or CLI named when the session started, such as `claude/<name>`, `codex/<name>` or `worktree-<name>`, rename it to the semantic form with `git branch -m`.
+
+Never add a `Co-Authored-By` or other agent-attribution trailer to a commit message or PR body, even when recent commits have one.
