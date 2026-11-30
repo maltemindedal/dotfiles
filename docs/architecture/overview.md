@@ -62,6 +62,8 @@ AGENTS.md                             guidelines for agents working in this repo
 
 **One label set for every GitHub repo.** Coding agents pick up and triage issues by label, so `github/labels.tsv` lists the labels every repo carries and `github/sync-labels.sh` applies it with `gh`. The script only creates labels and corrects their colour and description. It never deletes or renames one, because GitHub removes a deleted label from every issue that had it, and some labels, such as Dependabot's ecosystem labels, belong to one repo only. GitHub offers default labels for new repos only to organisations, so a new personal repo gets the set when the script runs again.
 
+**Cursor's trailer is stripped by a hook in Git config.** Cursor adds `Co-authored-by: Cursor <cursoragent@cursor.com>` in its own tooling, so a rule cannot stop it, and on some paths it ignores the `attribution` keys in `cursor/cli-config.json`. A `commit-msg` hook set with `hook.<name>.event` in `.gitconfig` deletes the trailer and runs alongside each repo's own hooks. A global `core.hooksPath` would have replaced every repo's `.git/hooks`. Git before 2.54 ignores the keys, and `tests/gitconfig_test.sh` skips there.
+
 **Signing setup without the private key.** `install.sh` appends the signer line built from `git/.gitconfig` to `~/.ssh/allowed_signers` instead of linking that file, because it also holds lines the repo does not track. It never creates or fetches a key; it prints a notice when `~/.ssh/id_ed25519_git` is missing.
 
 ## Git identity and signing flow

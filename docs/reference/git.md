@@ -16,6 +16,8 @@ Source of truth: [`git/.gitconfig`](../../git/.gitconfig), [`git/.gitconfig.wind
 | `init.defaultBranch` | `main` | Default branch for `git init` |
 | `push.autoSetupRemote` | `true` | First `git push` sets upstream automatically |
 | `fetch.prune` | `true` | Remove stale remote-tracking branches on fetch |
+| `hook "strip-cursor-trailer".event` | `commit-msg` | Run the command below as a `commit-msg` hook in every repo, alongside the repo's own hooks (Git 2.54 or later; older Git ignores it) |
+| `hook "strip-cursor-trailer".command` | `f() { sed -e '/^[Cc]o-[Aa]uthored-[Bb]y:.*cursoragent@cursor[.]com/d' …` | Delete Cursor's `Co-authored-by: Cursor <cursoragent@cursor.com>` and `Made-with: Cursor` trailers from the commit message. `git commit --no-verify` skips it |
 | `credential "https://github.com".helper` | `` (reset) then `!gh auth git-credential` | Use GitHub CLI for credentials |
 | `credential "https://gist.github.com".helper` | `` (reset) then `!gh auth git-credential` | Same, for gists |
 | `include.path` | `~/.gitconfig.local` | Machine-specific overrides (see below) |

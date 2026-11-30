@@ -123,7 +123,9 @@ Put other machine-specific settings in `~/.gitconfig.local` and `~/.zshrc.local`
 
 ## 7. Turn off attribution in the Cursor app
 
-The Cursor app keeps its attribution setting in its own storage, not in a file this repo can install. In the Cursor app, open **Settings**, then **Agents**, and turn off **Attribution**.
+The Cursor app keeps its attribution settings in its own storage, not in a file this repo can install. In the Cursor app, open **Cursor Settings**, then **Git & Pull Requests**, and turn off **Commit Attribution** and **PR Attribution**. Older versions have one **Attribution** switch under **Agents**.
+
+Cursor's agents can still add the commit trailer with these settings off, and its cloud agents have no setting for it. The `commit-msg` hook in `git/.gitconfig` deletes the trailer from every commit made on this machine. It cannot reach commits that cloud agents make on Cursor's machines, commits made with `--no-verify`, or the `Made with Cursor` footer in a PR body.
 
 The repo does not track the Cursor app's other settings, `~/.cursor/mcp.json` or `~/.agents/skills`.
 

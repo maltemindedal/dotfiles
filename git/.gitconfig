@@ -26,6 +26,13 @@
 [fetch]
     prune = true
 
+# Cursor's agents append these trailers even when their attribution settings are off.
+# A hook set in config (Git 2.54+) runs alongside each repo's own commit-msg hook.
+# Git appends the message file to the command, so the function receives it as $1.
+[hook "strip-cursor-trailer"]
+    event = commit-msg
+    command = "f() { sed -e '/^[Cc]o-[Aa]uthored-[Bb]y:.*cursoragent@cursor[.]com/d' -e '/^[Mm]ade-[Ww]ith: Cursor$/d' \"$1\" > \"$1.tmp\" && mv \"$1.tmp\" \"$1\"; }; f"
+
 [credential "https://github.com"]
     helper =
     helper = !gh auth git-credential
