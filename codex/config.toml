@@ -3,7 +3,8 @@
 # writes there (notify, projects, plugins, MCP servers) stays.
 model = "gpt-6.1-sol"
 model_reasoning_effort = "high"
-commit_attribution = ""
+# Codex cuts project AGENTS.md files off at this size; the 32 KiB default truncates larger guides.
+project_doc_max_bytes = 65536
 
 [desktop]
 followUpQueueMode = "steer"

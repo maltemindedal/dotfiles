@@ -96,7 +96,7 @@ check "fresh: writes allowed_signers with the signer from git/.gitconfig" [ "$(c
 check "fresh: sets allowedSignersFile in ~/.gitconfig.local" \
   [ "$(real_git "$H" config -f "$H/.gitconfig.local" --get gpg.ssh.allowedSignersFile)" = '~/.ssh/allowed_signers' ]
 check "fresh: copies the Codex config" cmp -s "$H/.codex/config.toml" "$REPO/codex/config.toml"
-check "fresh: turns off Codex commit attribution" grep -qx 'commit_attribution = ""' "$H/.codex/config.toml"
+check "fresh: raises the Codex project doc limit" grep -qx 'project_doc_max_bytes = 65536' "$H/.codex/config.toml"
 check "fresh: copies the Cursor CLI config" cmp -s "$H/.cursor/cli-config.json" "$REPO/cursor/cli-config.json"
 check "fresh: turns off Cursor CLI commit and PR attribution" \
   test "$(sed -n '/^  "attribution": {/,/^  }/p' "$H/.cursor/cli-config.json")" = '  "attribution": {
@@ -154,7 +154,7 @@ chmod g+w,o+w "$FIX/ssh/config"
 cat > "$FIX/codex/config.toml" <<'EOF'
 # merged, not linked
 model = "new-model"
-commit_attribution = ""
+project_doc_max_bytes = 65536
 
 [desktop]
 mode = "steer"
@@ -189,7 +189,7 @@ check "merge: exits 0" run_install "$H"
 check "merge: keeps notify, [marketplaces.x] and [projects.\"…\"] and replaces the tracked keys and tables" \
   files_are 'notify = ["/Users/me/notify", "turn-ended"]
 model = "new-model"
-commit_attribution = ""
+project_doc_max_bytes = 65536
 
 [desktop]
 mode = "steer"
@@ -236,7 +236,7 @@ printf '%s\n' '[projects."/Users/me/repo"]' 'trust_level = "trusted"' > "$H/.cod
 check "merge, no live top-level keys: exits 0" run_install "$H"
 check "merge, no live top-level keys: puts the tracked keys above the first table" \
   files_are 'model = "new-model"
-commit_attribution = ""
+project_doc_max_bytes = 65536
 
 [projects."/Users/me/repo"]
 trust_level = "trusted"
@@ -260,7 +260,7 @@ check "no jq: exits 0" run_install "$H"
 BIN="$TMP/stubs" SYS=/usr/bin:/bin
 check "no jq: warns on stderr" grep -q '^jq not found; skipping the merge of cursor/cli-config.json' "$H.err"
 check "no jq: leaves the Cursor CLI config unchanged" files_are '{"version": 1}' "$H/.cursor/cli-config.json"
-check "no jq: still installs the Codex config" grep -qx 'commit_attribution = ""' "$H/.codex/config.toml"
+check "no jq: still installs the Codex config" grep -qx 'project_doc_max_bytes = 65536' "$H/.codex/config.toml"
 INSTALL="$REPO/install.sh"
 
 # --- Existing symlinks are replaced ---
