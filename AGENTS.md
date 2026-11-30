@@ -13,7 +13,7 @@ There is no CI. `sh tests/check.sh` is the whole gate before every commit and PR
 - Checks the gate misses (both need Docker):
   - shellcheck for `install.sh` and `tests/*.sh`: `docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:stable -S warning install.sh tests/*.sh`
   - Parse `shell/Microsoft.PowerShell_profile.ps1` and expect `0`: `docker run --rm --platform linux/amd64 -v "$PWD:/repo:ro" mcr.microsoft.com/powershell:latest pwsh -NoProfile -Command '$t=$null;$e=$null;[void][System.Management.Automation.Language.Parser]::ParseFile("/repo/shell/Microsoft.PowerShell_profile.ps1",[ref]$t,[ref]$e);$e.Count'`
-- `.agents/skills/verify-dotfiles/scripts/verify.sh all` runs all of the above natively (skipping missing tools) and saves evidence under `/tmp/dotfiles-verify/`. Project skills live in `.agents/skills/`, never `.cursor/skills/`.
+- `.agents/skills/verify-dotfiles/scripts/verify.sh all` runs all of the above natively (skipping missing tools) and saves evidence under `/tmp/dotfiles-verify/`. Project skills live in `.agents/skills/`, which Codex reads. Claude Code reads only `.claude/skills/`, so each skill also has a relative symlink there (`ln -s ../../.agents/skills/<name> .claude/skills/<name>`). A new skill needs both.
 
 ## Conventions
 
