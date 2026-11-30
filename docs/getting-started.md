@@ -121,13 +121,13 @@ chmod 600 ~/.ssh/id_ed25519_git
 
 Put other machine-specific settings in `~/.gitconfig.local` and `~/.zshrc.local`. See [Machine-specific overrides](guides/machine-specific-overrides.md).
 
-## 7. Turn off attribution in the Cursor app
+## 7. Turn off attribution in the Grok Build app
 
-The Cursor app keeps its attribution settings in its own storage, not in a file this repo can install. In the Cursor app, open **Cursor Settings**, then **Git & Pull Requests**, and turn off **Commit Attribution** and **PR Attribution**. Older versions have one **Attribution** switch under **Agents**.
+Cursor became Grok Build on 30 November 2026, and the Cursor app became the Grok Build desktop app. The app keeps its attribution setting in its own storage, not in a file this repo can install. Open **Grok Build Settings**, then **Source Control**, and turn off **Attribution**. Cursor versions before the rename have **Commit Attribution** and **PR Attribution** under **Git & Pull Requests**.
 
-Cursor's agents can still add the commit trailer with these settings off, and its cloud agents have no setting for it. The `commit-msg` hook in `git/.gitconfig` deletes the trailer from every commit made on this machine. It cannot reach commits that cloud agents make on Cursor's machines, commits made with `--no-verify`, or the `Made with Cursor` footer in a PR body.
+`cursor/cli-config.json` turns attribution off only for the legacy Cursor CLI. The `grok` terminal app reads `~/.grok/config.toml`, which has no attribution key, and cloud agents have no setting for it. Some agent paths also add the commit trailer with the settings off. The `commit-msg` hook in `git/.gitconfig` deletes Cursor's trailer from every commit made on this machine. It cannot reach commits that cloud agents make on remote machines, commits made with `--no-verify`, a trailer in a form the hook does not know, or the `Made with Cursor` footer in a PR body.
 
-The repo does not track the Cursor app's other settings, `~/.cursor/mcp.json` or `~/.agents/skills`.
+The repo does not track the app's other settings, `~/.grok/config.toml`, `~/.cursor/mcp.json` or `~/.agents/skills`.
 
 ## Next steps
 
