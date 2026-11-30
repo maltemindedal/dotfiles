@@ -1,7 +1,6 @@
 # Merged into ~/.codex/config.toml by install.sh, not linked. The keys and tables
 # here replace the same-named ones in the live file; everything else the Codex app
 # writes there (notify, projects, plugins, MCP servers) stays.
-model_reasoning_effort = "high"
 # Codex cuts project AGENTS.md files off at this size; the 32 KiB default truncates larger guides.
 project_doc_max_bytes = 65536
 
