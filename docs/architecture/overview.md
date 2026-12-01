@@ -34,6 +34,9 @@ cursor/
 github/
   labels.tsv                          labels every GitHub repo carries, not a dotfile
   sync-labels.sh                      applies labels.tsv to the repos, not a dotfile
+  ruleset.json                        branch ruleset every GitHub repo carries, not a dotfile
+  repo-settings.json                  settings every GitHub repo has, not a dotfile
+  sync-settings.sh                    applies ruleset.json and repo-settings.json, not a dotfile
 tests/                                checks for install.sh, .zshrc and the docs, not dotfiles
 AGENTS.md                             guidelines for agents working in this repo, not a dotfile
 ```
@@ -61,6 +64,8 @@ AGENTS.md                             guidelines for agents working in this repo
 **Global Git ignore rules.** The global ignore file lists only operating system, editor and coding agent files. Each project excludes its own build artifacts and logs, which prevents the global file from hiding tracked files such as `*.sql` migrations.
 
 **One label set for every GitHub repo.** Coding agents pick up and triage issues by label, so `github/labels.tsv` lists the labels every repo carries and `github/sync-labels.sh` applies it with `gh`. The script only creates labels and corrects their colour and description. It never deletes or renames one, because GitHub removes a deleted label from every issue that had it, and some labels, such as Dependabot's ecosystem labels, belong to one repo only. GitHub offers default labels for new repos only to organisations, so a new personal repo gets the set when the script runs again.
+
+**One branch ruleset with no bypass.** `github/ruleset.json` protects each repo's default branch from deletion and force-pushes, and `github/sync-settings.sh` applies it with `delete_branch_on_merge` from `github/repo-settings.json`. It uses a repository ruleset rather than classic branch protection because a ruleset is one JSON document that the script can compare and replace whole, and it can target `~DEFAULT_BRANCH` in every repo. The bypass list is empty because coding agents push with the owner's credentials, so a bypass for the owner is a bypass for every agent. It requires no reviews, status checks or pull requests: a solo owner cannot approve their own pull request, check names differ by repo, and some repos take direct pushes from workflows. The script matches the ruleset by name and never deletes one, for the same reason `sync-labels.sh` never deletes a label.
 
 **Cursor's trailer is stripped by a hook in Git config.** Cursor adds `Co-authored-by: Cursor <cursoragent@cursor.com>` in its own tooling, so a rule cannot stop it, and on some paths it ignores the `attribution` keys in `cursor/cli-config.json`. A `commit-msg` hook set with `hook.<name>.event` in `.gitconfig` deletes the trailer and runs alongside each repo's own hooks. A global `core.hooksPath` would have replaced every repo's `.git/hooks`. Git before 2.54 ignores the keys, and `tests/gitconfig_test.sh` skips there.
 

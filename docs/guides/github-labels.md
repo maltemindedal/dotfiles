@@ -27,7 +27,7 @@ sh github/sync-labels.sh xmindm                 # every repo of a user or organi
 sh github/sync-labels.sh maltemindedal/stash    # one repo
 ```
 
-The script creates missing labels and corrects the colour and description of existing ones. It never deletes or renames a label, so a label only one repo uses, such as `frontend` or a Dependabot ecosystem label, stays. Run it after creating a repo, because GitHub gives a new personal repo only its own default labels.
+The script creates missing labels and corrects the colour and description of existing ones. It never deletes or renames a label, so a label only one repo uses, such as `frontend` or a Dependabot ecosystem label, stays. Run it after creating a repo, because GitHub gives a new personal repo only its own default labels. Run [`github/sync-settings.sh`](github-settings.md) then too, for branch protection and branch deletion after merge.
 
 ## Add or change a label
 
