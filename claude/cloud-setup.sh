@@ -120,15 +120,11 @@ interrogate reviewers: fable medium, opus medium, inherit-parent
 EOF
 
 write_file rules/poteto-mode.md <<'EOF'
-Invoke the `pstack:poteto-mode` skill and follow its instructions when a task meets any of these:
+The pstack skills start only from a slash command the user types; you cannot invoke them. When no pstack skill is running and a task touches more than one file, changes a signature other files call, involves a design or architecture choice, or is a bug or performance issue whose cause is not yet known, say in one line that `/pstack:poteto-mode` fits, then carry on directly unless the user starts it.
 
-- it touches more than one file, or changes a signature other files call
-- it involves a design or architecture choice
-- it is a bug whose cause is not yet known, or a performance issue
+When the intent is already specific, name the matching command instead: `/pstack:tdd`, `/pstack:architect`, `/pstack:how`, `/pstack:why`, `/pstack:arena`, `/pstack:interrogate`.
 
-For smaller tasks, such as a contained change to one file with an obvious test, a question, or a one-line edit, work directly and verify on the real artifact.
-
-When the intent is already specific, enter that skill directly: `pstack:tdd`, `pstack:architect`, `pstack:how`, `pstack:why`, `pstack:arena`, `pstack:interrogate`.
+However the work runs, verify it on the real artifact.
 EOF
 
 exit 0
