@@ -37,7 +37,7 @@ run_setup() { # run_setup <name> <claude exit code, or "missing">
     fail "$name: exits 0"
     sed 's/^/     |/' "$TMP/$name/out"
   fi
-  for pair in agents/AGENTS.md:CLAUDE.md claude/rules/pstack-models.md:rules/pstack-models.md claude/rules/poteto-mode.md:rules/poteto-mode.md; do
+  for pair in agents/AGENTS.md:CLAUDE.md claude/rules/pstack-models.md:rules/pstack-models.md claude/rules/poteto-mode.md:rules/poteto-mode.md claude/rules/before-a-pr.md:rules/before-a-pr.md; do
     src=${pair%%:*} f=${pair#*:}
     if cmp -s "$REPO/$src" "$home/.claude/$f"; then pass "$name: writes $f identical to $src"; else fail "$name: writes $f identical to $src"; fi
   done

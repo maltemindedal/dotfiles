@@ -34,6 +34,7 @@ ln -sf "$PWD/agents/AGENTS.md" ~/.codex/AGENTS.md
 mkdir -p ~/.claude/rules
 ln -sf "$PWD/claude/rules/pstack-models.md" ~/.claude/rules/pstack-models.md
 ln -sf "$PWD/claude/rules/poteto-mode.md" ~/.claude/rules/poteto-mode.md
+ln -sf "$PWD/claude/rules/before-a-pr.md" ~/.claude/rules/before-a-pr.md
 [ -d ~/.ssh ] || mkdir -m 700 ~/.ssh
 chmod go-w "$PWD/ssh/config"
 ln -sf "$PWD/ssh/config" ~/.ssh/config

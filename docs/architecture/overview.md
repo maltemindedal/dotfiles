@@ -26,6 +26,7 @@ claude/
   rules/
     pstack-models.md                  → ~/.claude/rules/pstack-models.md (macOS)
     poteto-mode.md                    → ~/.claude/rules/poteto-mode.md (macOS)
+    before-a-pr.md                    → ~/.claude/rules/before-a-pr.md (macOS)
   cloud-setup.sh                      Claude Code cloud setup script, not a dotfile
 codex/
   config.toml                         merged into ~/.codex/config.toml (macOS)

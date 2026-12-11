@@ -43,6 +43,7 @@ link agents/AGENTS.md       "$HOME/.claude/CLAUDE.md"
 link agents/AGENTS.md       "$HOME/.codex/AGENTS.md"
 link claude/rules/pstack-models.md "$HOME/.claude/rules/pstack-models.md"
 link claude/rules/poteto-mode.md   "$HOME/.claude/rules/poteto-mode.md"
+link claude/rules/before-a-pr.md   "$HOME/.claude/rules/before-a-pr.md"
 
 # ssh refuses a config that others can write, and the private key belongs in a
 # directory only the owner can open.
