@@ -59,6 +59,15 @@ check "PATH: prepends ~/.local/bin, bun and pnpm in order" \
 check "PATH: reloading does not duplicate entries" \
   test "$(zi "$H" 'source ~/.zshrc; print -r -- ${#${(M)path:#$HOME/.local/bin}}')" = 1
 
+# Exercise the documented local setup with and without Vite+.
+H=$(new_home vite)
+sed -n '/^if .*vite-plus\/env/,/^fi$/p' "$REPO/docs/guides/machine-specific-overrides.md" > "$H/.zshrc.local"
+check "local: optional Vite+ absent" no_stderr env -i HOME="$H" PATH=/usr/bin:/bin zsh -c 'source ~/.zshrc'
+check "local: missing Vite+ leaves status zero" env -i HOME="$H" PATH=/usr/bin:/bin zsh -c 'source ~/.zshrc'
+mkdir -p "$H/.config/vite-plus"
+echo 'VITE_LOADED=yes' > "$H/.config/vite-plus/env"
+check "local: optional Vite+ present" env -i HOME="$H" PATH=/usr/bin:/bin zsh -c 'source ~/.zshrc && [[ $VITE_LOADED == yes ]]'
+
 # --- Completion dump ---
 H=$(fresh_home completion)
 echo 'skip_global_compinit=1' > "$H/.zshenv"   # Debian/Ubuntu: skip /etc/zsh/zshrc's compinit, as on macOS
