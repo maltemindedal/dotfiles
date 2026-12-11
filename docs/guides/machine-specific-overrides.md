@@ -14,6 +14,14 @@ export OPENAI_API_KEY="..."
 alias work='cd ~/Developer/work'
 ```
 
+If an installer appends a machine-specific script to the linked `~/.zshrc`, move that addition to `~/.zshrc.local` and guard the optional file. For example, use this for Vite+.
+
+```sh
+if [ -f "$HOME/.config/vite-plus/env" ]; then
+  . "$HOME/.config/vite-plus/env"
+fi
+```
+
 Claude Code copies aliases from this file into the agent's shell. To keep an alias out of agent shells, define it inside `if [[ -o interactive ]]; then ... fi`, as `.zshrc` does.
 
 Run `reload`, an alias for `exec zsh`, to apply the changes.

@@ -23,7 +23,8 @@ BREW=$TMP/brew
 mkdir -p "$H" "$BREW/opt/nvm/etc/bash_completion.d"
 printf 'nvm() { echo nvm "$@"; }\n' > "$BREW/opt/nvm/nvm.sh"
 printf 'compdef _nvm nvm\n' > "$BREW/opt/nvm/etc/bash_completion.d/nvm"
-sed "s|/opt/homebrew|$BREW|g" "$REPO/shell/.zshrc" > "$H/.zshrc"
+# Do not query or populate the real SSH agent during a diagnostic.
+sed -e "s|/opt/homebrew|$BREW|g" -e 's|/usr/bin/ssh-add|true|g' "$REPO/shell/.zshrc" > "$H/.zshrc"
 
 # The fake prefix only works if the sed above reached every Homebrew path.
 want=$(grep -oF /opt/homebrew "$REPO/shell/.zshrc" | wc -l | tr -d ' ')
@@ -50,7 +51,7 @@ grep -o '\-[sf] [^] ]*' "$H/.zshrc" | cut -c4- | sort -u | while read -r f; do
 done
 
 env -i HOME="$H" ERR="$TMP/err" PATH=/usr/bin:/bin zsh -c '
-  source ~/.zshrc >/dev/null 2>"$ERR"
+  source ~/.zshrc >/dev/null 2>"$ERR" || print -r -- "source returned $?" >> "$ERR"
   zmodload zsh/parameter
   for k in ${(k)_comps[(I)stub_*]}; do print -r -- "registers completion $k" >> "$ERR"; done
   for f in ${(k)functions}; do [[ $f == _* || ${functions_source[$f]} != ~/.zshrc ]] || functions $f; done

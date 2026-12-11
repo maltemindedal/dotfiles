@@ -52,4 +52,8 @@ To rename a label, rename it on GitHub in each repo first (`gh label edit OLD --
 | `priority: low` | Low priority; do not jump ahead of in-flight work |
 | `security` | Security vulnerability or hardening |
 
-The first five are the triage roles in each repo's `docs/agents/triage-labels.md`.
+## Resolving an issue
+
+The [resolve-issue skill](../../.agents/skills/resolve-issue/SKILL.md) uses these labels to choose work. For example, ask it to “Take the next ready-for-agent issue, post a claim and release comment, implement and verify locally, then report back.” For local work on a specific issue, name the issue and assign it to the agent directly.
+
+Conflicting labels and existing work take precedence over priority. The agent checks branches, worktrees, claims and PRs. When a project has no claim mechanism, authorised agents use a comment with a branch and unique run identifier. They recheck the issue before editing. The earliest active claim wins. The agent reports evidence and opens a PR only when authorised.

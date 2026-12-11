@@ -166,7 +166,11 @@ else pass "git reference: every row matches git/"; fi
 # --- The manual steps and the layout match install.sh ---
 LINKS=$(sed -n 's/^link \([^ ]*\)  *"\$HOME\/\([^"]*\)"$/\1 \2/p' install.sh)   # <source> <target under ~>
 listed "getting started: links every file install.sh links" \
-  "$(printf '%s\n' "$LINKS" | while read -r src dst; do printf 'ln -sf "$PWD/%s" ~/%s\n' "$src" "$dst"; done)" \
+  "$(printf '%s\n' "$LINKS" | while read -r src dst; do
+    flags=-sf
+    if [ -d "$src" ]; then flags=-sfn; fi
+    printf 'ln %s "$PWD/%s" ~/%s\n' "$flags" "$src" "$dst"
+  done)" \
   "$(cat docs/getting-started.md)"
 listed "getting started: runs the same brew install as install.sh" \
   "$(sed -n 's/^[[:space:]]*\(brew install .*\)/[\1]/p' install.sh)" \

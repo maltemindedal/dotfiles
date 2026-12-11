@@ -21,7 +21,13 @@ You can clone the repository anywhere. The rest of this tutorial uses `$PWD`, so
 
 ## 2. Link the shell, Git and agent config
 
+Before running the manual commands, move existing files, directories and links at the destinations aside. Skip links that already point at the right target. The installer backs up existing files and directories automatically.
+
 ```sh
+mkdir -p ~/.local/bin ~/.agents/skills ~/.claude/skills
+ln -sf "$PWD/dotfiles" ~/.local/bin/dotfiles
+ln -sfn "$PWD/.agents/skills/resolve-issue" ~/.agents/skills/resolve-issue
+ln -sfn "$PWD/.agents/skills/resolve-issue" ~/.claude/skills/resolve-issue
 ln -sf "$PWD/shell/.zshrc" ~/.zshrc
 ln -sf "$PWD/shell/.zprofile" ~/.zprofile
 mkdir -p ~/.config && ln -sf "$PWD/shell/starship.toml" ~/.config/starship.toml
@@ -39,8 +45,6 @@ ln -sf "$PWD/claude/rules/before-a-pr.md" ~/.claude/rules/before-a-pr.md
 chmod go-w "$PWD/ssh/config"
 ln -sf "$PWD/ssh/config" ~/.ssh/config
 ```
-
-`ln -sf` deletes a file already at the link's location, so move any existing `~/.zshrc`, `~/.zprofile`, `~/.gitconfig`, `~/.ssh/config` or `~/.claude/settings.json` you want to keep aside first. `install.sh` does this for you.
 
 `ssh/config` makes every SSH connection use `~/.ssh/id_ed25519_git`, add it to the agent on first use and keep its passphrase in the login keychain. ssh refuses a config that group or others can write, hence the `chmod`.
 
@@ -95,6 +99,8 @@ You should see the Starship prompt. Check that the config loaded:
 alias gs               # prints gs='git status'
 git config user.name   # prints Malte Mindedal
 ```
+
+Run `dotfiles doctor` from any directory to check the installed links, managed settings, Git SSH signing configuration and signer entry, working tree and isolated shell snapshot. It reports changed keys without printing values. It skips the snapshot if its script or `shell/.zshrc` differs from the committed version. It exits 1 on drift or an incomplete check. It uses Python 3.9 or later and needs Python 3.11 or the `tomli` module to read TOML. It never signs a commit or repairs files. The signing check can warn until you finish step 6.
 
 ## 6. Set up commit signing
 

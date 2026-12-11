@@ -1,0 +1,83 @@
+#!/bin/sh
+# Exercise the installed command against an isolated checkout and home.
+set -eu
+# Keep inherited Git paths and index overrides out of the fixture.
+if [ "${1:-}" != isolated ]; then
+  exec env -i PATH="$PATH" sh "$0" isolated
+fi
+REPO="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+if ! command -v python3 >/dev/null; then
+  echo "skip dotfiles doctor needs python3"
+  exit 0
+fi
+export HOME="$TMP/home"
+root="$TMP/repo"
+mkdir -p "$root/tests" "$HOME/.codex" "$HOME/.cursor" "$HOME/.ssh"
+cp "$REPO/dotfiles" "$REPO/install.sh" "$root/"
+cp "$REPO/tests/snapshot_test.sh" "$root/tests/"
+cp -R "$REPO/shell" "$REPO/git" "$REPO/ssh" "$REPO/agents" "$REPO/claude" "$REPO/codex" "$REPO/cursor" "$REPO/.agents" "$root/"
+git init -q -b test/doctor "$root"
+git -C "$root" config status.branch true
+git -C "$root" add shell/.zshrc tests/snapshot_test.sh
+git -C "$root" -c user.name=Fixture -c user.email="$(git config -f "$root/git/.gitconfig" user.email)" \
+  commit -qm "test: initialise the doctor fixture"
+printf '*\n!dirty\n' > "$root/.git/info/exclude"
+sed -n 's/^link \([^ ]*\)  *"\$HOME\/\([^"]*\)"$/\1 \2/p' "$root/install.sh" |
+  while read -r src dst; do
+    mkdir -p "$HOME/$(dirname "$dst")"
+    ln -s "$root/$src" "$HOME/$dst"
+  done
+# shellcheck disable=SC2088  # Git expands the literal tilde when reading a path.
+git config -f "$HOME/.gitconfig.local" gpg.ssh.allowedSignersFile '~/.ssh/allowed_signers'
+printf '%s namespaces="git" %s\n' "$(git config -f "$root/git/.gitconfig" user.email)" \
+  "$(git config -f "$root/git/.gitconfig" user.signingkey | sed 's/^key:://')" > "$HOME/.ssh/allowed_signers"
+cp "$root/codex/config.toml" "$HOME/.codex/config.toml"
+printf '\n[desktop.other]\nfoo = true\n[desktop."quoted"]\n[desktop . spaced]\n[projects.example]\ntrust_level = "trusted"\n' >> "$HOME/.codex/config.toml"
+sed '1a\
+  "host": "private-value",
+' "$root/cursor/cli-config.json" > "$HOME/.cursor/cli-config.json"
+doctor="$HOME/.local/bin/dotfiles"
+if "$doctor" doctor > "$TMP/out"; then
+  echo "ok   healthy installation, including unrelated app state"
+elif [ "$(grep '^WARN' "$TMP/out")" = "WARN Codex unchecked (requires Python 3.11+ or tomli)" ]; then
+  echo "skip Codex comparison needs a TOML parser"
+else
+  cat "$TMP/out"
+  exit 1
+fi
+
+mv "$HOME/.cursor/cli-config.json" "$TMP/live.json"
+ln -s "$root/cursor/cli-config.json" "$HOME/.cursor/cli-config.json"
+if "$doctor" doctor > "$TMP/linked"; then exit 1; fi
+grep -q '^WARN Cursor settings must be a regular file' "$TMP/linked"
+mv "$HOME/.cursor/cli-config.json" "$TMP/linked.json"
+mv "$TMP/live.json" "$HOME/.cursor/cli-config.json"
+
+touch "$root/dirty"
+ln -sfn "$root/agents/AGENTS.md" "$HOME/.zshrc"
+printf 'project_doc_max_bytes = 1\n' > "$HOME/.codex/config.toml"
+printf '{"editor": {"vimMode": "private-value"}}\n' > "$HOME/.cursor/cli-config.json"
+printf '\ntouch "%s"\n' "$TMP/probe" >> "$root/shell/.zshrc"
+: > "$HOME/.ssh/allowed_signers"
+state() { (cd "$HOME" && find . -type f -exec cksum {} + | sort && readlink .zshrc); }
+state > "$TMP/before"
+if "$doctor" doctor > "$TMP/out" 2>&1; then echo "FAIL drift returned success"; exit 1; fi
+grep -q '^WARN ~/.zshrc' "$TMP/out"
+grep -Eq '^WARN Codex (tracked settings .*project_doc_max_bytes|unchecked)' "$TMP/out"
+grep -q '^WARN Cursor tracked settings .*editor.vimMode' "$TMP/out"
+grep -q '^WARN Git SSH' "$TMP/out"
+grep -q '^WARN Working tree' "$TMP/out"
+grep -q '^WARN Local changes to shell/.zshrc (snapshot skipped)' "$TMP/out"
+test ! -e "$TMP/probe"
+mv "$root/shell/.zshrc" "$TMP/zshrc"
+if "$doctor" doctor > "$TMP/missing" 2>&1; then exit 1; fi
+grep -q '^WARN Cannot verify shell/.zshrc' "$TMP/missing"
+mv "$root/install.sh" "$TMP/install"
+if "$doctor" doctor > "$TMP/missing" 2>&1; then exit 1; fi
+grep -q '^WARN Cannot read install.sh' "$TMP/missing"
+if grep -q private-value "$TMP/out"; then echo "FAIL printed config values"; exit 1; fi
+state > "$TMP/after"
+cmp "$TMP/before" "$TMP/after"
+echo "ok   drift reported without repair or config values"

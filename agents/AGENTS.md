@@ -24,3 +24,14 @@ Rename an existing branch only when I ask, with one exception.
 Before you first push a branch the app or CLI named when the session started, such as `claude/<name>`, `codex/<name>` or `worktree-<name>`, rename it to the semantic form with `git branch -m`.
 
 Never add a `Co-Authored-By` or other agent-attribution trailer to a commit message or PR body, even when recent commits have one.
+
+## Concurrent work
+
+Inspect the working tree, staged changes and existing worktrees before editing. Preserve unrelated work. Use a separate worktree or clone for each independent concurrent task. Never stash, discard or overwrite another contributor's changes. If edits overlap, coordinate before proceeding. Inspect the staged diff before committing and include only changes for the current task.
+
+## Before opening a pull request
+
+For a behaviour change, do both checks below and report what each found in the PR body. Skip them for changes confined to documentation, comments or configuration text that leave behaviour unchanged.
+
+1. Exercise the real artefact. Use the project's launch skill or script when available. Drive the page in a browser, run the affected command or call the endpoint in a suitable test environment. Unit tests alone cannot establish this. If you cannot run it, explain why and what remains unproven.
+2. Start a fresh reviewer agent with the issue and the full branch diff against the base. Give it no prior reasoning or conclusions. Ask it to find breaking inputs, states, paths and missed requirements. Reproduce each finding or explain from the code why it can or cannot occur. Fix confirmed defects and request another fresh review after substantial fixes. If independent review is unavailable, disclose that in the PR body.

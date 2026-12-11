@@ -5,10 +5,16 @@ set -uo pipefail
 
 SELF="$(CDPATH="" cd -- "$(dirname -- "$0")" && pwd)/$(basename -- "$0")"
 ROOT="$(git -C "$(dirname "$SELF")" rev-parse --show-toplevel)"
-RUN_ID="${DOTFILES_VERIFY_RUN:-$(date +%Y%m%d-%H%M%S)}"
-ART="${DOTFILES_VERIFY_ARTIFACTS:-/tmp/dotfiles-verify/$RUN_ID}"
-mkdir -p "$ART"
 cd "$ROOT" || exit 1
+BASE=${DOTFILES_VERIFY_ROOT:-/tmp/dotfiles-verify}
+if [ -n "${DOTFILES_VERIFY_ARTIFACTS:-}" ] || [ -n "${DOTFILES_VERIFY_RUN:-}" ]; then
+  ART=${DOTFILES_VERIFY_ARTIFACTS:-$BASE/$DOTFILES_VERIFY_RUN}
+  mkdir -p "$ART" || exit 1
+else
+  mkdir -p "$BASE" || exit 1
+  ART=$(mktemp -d "$BASE/$(date +%Y%m%d-%H%M%S).XXXXXXXX") || exit 1
+fi
+git --no-optional-locks status --porcelain=v2 --branch > "$ART/status.txt" || exit 1
 
 run() {
   local name="$1"; shift
