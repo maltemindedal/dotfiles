@@ -24,7 +24,7 @@ cd ~/Developer/dotfiles
 exec zsh
 ```
 
-`install.sh` creates the symlinks for the shell, Git and Claude Code config and the global agent instructions, links the `resolve-issue` skill for Claude Code and Codex, merges the Codex and Cursor CLI settings into `~/.codex/config.toml` and `~/.cursor/cli-config.json`, sets up SSH commit signing (appending the signer to `~/.ssh/allowed_signers` and setting `gpg.ssh.allowedSignersFile` in `~/.gitconfig.local`), clones the zsh plugins and, with `--tools`, installs the optional tools via Homebrew. It is idempotent and can be re-run after `git pull`. A real file already at a link's location, such as an existing `~/.zshrc`, is moved aside to `<name>.<timestamp>.bak`, and so is a Codex or Cursor CLI config before a merge changes it. Restoring the private signing key and the Grok Build app's attribution switch (formerly Cursor's) are manual steps. The equivalent manual steps are in [Getting started](docs/getting-started.md).
+`install.sh` creates the symlinks for the shell, Git and Claude Code config and the global agent instructions, links the `resolve-issue` skill for Claude Code and Codex and the `dotfiles` command in `~/.local/bin`, merges the Codex and Cursor CLI settings into `~/.codex/config.toml` and `~/.cursor/cli-config.json`, sets up SSH commit signing (appending the signer to `~/.ssh/allowed_signers` and setting `gpg.ssh.allowedSignersFile` in `~/.gitconfig.local`), clones the zsh plugins and, with `--tools`, installs the optional tools via Homebrew. It is idempotent and can be re-run after `git pull`. A real file already at a link's location, such as an existing `~/.zshrc`, is moved aside to `<name>.<timestamp>.bak`, and so is a Codex or Cursor CLI config before a merge changes it. Restoring the private signing key and the Grok Build app's attribution switch (formerly Cursor's) are manual steps. The equivalent manual steps are in [Getting started](docs/getting-started.md).
 
 ### Windows
 
@@ -40,6 +40,8 @@ ll          # eza -la --git (falls back to ls -alFG)
 z <dir>     # zoxide directory jump
 reload      # exec zsh
 ```
+
+Run `dotfiles doctor` to check the live links, managed settings, Git signing configuration, working tree and isolated zsh snapshot. It reports drift without repairing it. The command needs Python 3.9 or later and uses Python 3.11 or `tomli` for the Codex check.
 
 Ask an agent to use [resolve-issue](.agents/skills/resolve-issue/SKILL.md) to take the next [ready-for-agent issue](docs/guides/github-labels.md#resolving-an-issue). Explicitly specify which GitHub actions it may take.
 
@@ -71,6 +73,7 @@ The complete list of aliases, keybindings and options is in the [zsh reference](
 ├── CONTRIBUTING.md     How to change, check and document the config
 ├── LICENSE             MIT license
 ├── SECURITY.md         How to report a vulnerability
+├── dotfiles            Read-only diagnostic linked to ~/.local/bin/dotfiles
 ├── .agents/skills/     resolve-issue links to ~/.agents/skills/resolve-issue and ~/.claude/skills/resolve-issue
 ├── install.sh          macOS installer (symlinks, plugins, optional tools)
 ├── .github/            Issue forms and pull request template

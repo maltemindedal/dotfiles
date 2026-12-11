@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Compare the active macOS configuration with this checkout without repairing it."""
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+try:
+    import tomllib
+except ImportError:
+    try:
+        import tomli as tomllib
+    except ImportError:
+        tomllib = None
+
+ROOT = Path(__file__).resolve().parent
+HOME = Path.home()
+
+
+def check(label, passed):
+    print("ok  " if passed else "WARN", label)
+    return int(not passed)
+
+
+def git(*args):
+    return subprocess.check_output(
+        ["git", "--no-optional-locks", *args], cwd=ROOT, text=True,
+        stderr=subprocess.DEVNULL,
+    ).rstrip("\n")
+
+
+def signing_configured():
+    def config(key, *options):
+        return git("config", "--global", "--includes", *options, "--get", key)
+
+    try:
+        signers = Path(config("gpg.ssh.allowedSignersFile", "--path"))
+        email = config("user.email")
+        key = config("user.signingkey").removeprefix("key::")
+        return (config("commit.gpgsign", "--bool") == "true"
+                and config("gpg.format") == "ssh" and email and key
+                and f'{email} namespaces="git" {key}' in signers.read_text().splitlines())
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return False
+
+
+def compare_settings(name, source, target, parse):
+    try:
+        expected = parse((ROOT / source).read_text())
+        live = HOME / target
+        if live.is_symlink() or not live.is_file():
+            return check(f"{name} settings must be a regular file", False)
+        text = live.read_text()
+        actual = parse(text)
+        if not isinstance(actual, dict) or not isinstance(expected, dict):
+            raise ValueError
+    except (OSError, ValueError):
+        return check(f"{name} settings missing or invalid", False)
+    # The installer owns whole TOML tables and top-level JSON values.
+    changed = []
+    for key, value in expected.items():
+        current = actual.get(key)
+        if isinstance(value, dict) and isinstance(current, dict):
+            changed.extend(f"{key}.{field}" for field in value
+                           if field not in current or current[field] != value[field]
+                           or type(current[field]) is not type(value[field]))
+            extra = current.keys() - value.keys()
+            if name == "Codex":
+                # install.sh replaces [desktop] but preserves [desktop.child].
+                for header in re.findall(r"(?m)^[ \t]*\[.*$", text):
+                    try:
+                        section = parse(header).get(key)
+                    except ValueError:
+                        continue
+                    if isinstance(section, dict):
+                        extra.difference_update(section)
+            if extra:
+                changed.append(f"{key} (extra fields)")
+        elif key not in actual or current != value or type(current) is not type(value):
+            changed.append(key)
+    detail = " (" + ", ".join(changed) + ")" if changed else ""
+    return check(f"{name} tracked settings{detail}", not changed)
+
+
+def snapshot():
+    # Run only the committed inputs, from a temporary directory. A local
+    # installer may have appended commands that write outside a test home.
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in ("shell/.zshrc", "tests/snapshot_test.sh"):
+            try:
+                source = (ROOT / name).read_bytes()
+                committed = subprocess.check_output(
+                    ["git", "show", f"HEAD:{name}"], cwd=ROOT, stderr=subprocess.DEVNULL,
+                )
+            except (OSError, subprocess.CalledProcessError):
+                return check(f"Cannot verify {name} (snapshot skipped)", False)
+            if source != committed:
+                return check(f"Local changes to {name} (snapshot skipped)", False)
+            if name == "shell/.zshrc" and re.search(rb"/(?:Users|home)/", source):
+                return check("Host path in shell/.zshrc (snapshot skipped)", False)
+            path = Path(tmp) / name
+            path.parent.mkdir()
+            path.write_bytes(source)
+        result = subprocess.run(["sh", "tests/snapshot_test.sh"], cwd=tmp,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return check("Isolated zsh snapshot", result.returncode == 0)
+
+
+def doctor():
+    failures = 0
+    try:
+        installer = (ROOT / "install.sh").read_text()
+    except (OSError, ValueError):
+        return check("Cannot read install.sh", False)
+    links = re.findall(r'^link +(\S+) +"\$HOME/([^"]+)"$', installer, re.M)
+    if not links:
+        return check("Cannot read installer links", False)
+    for source, target in links:
+        path = HOME / target
+        try:
+            linked = path.is_symlink() and path.samefile(ROOT / source)
+        except OSError:
+            linked = False
+        failures += check(f"~/{target} linked to {source}", linked)
+
+    if tomllib:
+        failures += compare_settings("Codex", "codex/config.toml", ".codex/config.toml", tomllib.loads)
+    else:
+        failures += check("Codex unchecked (requires Python 3.11+ or tomli)", False)
+    failures += compare_settings("Cursor", "cursor/cli-config.json", ".cursor/cli-config.json", json.loads)
+    failures += check("Git SSH commit signing configuration and signer", signing_configured())
+
+    try:
+        changes = git("status", "--porcelain=v1", "--untracked-files=normal")
+        failures += check("Working tree" + (" has local changes" if changes else " clean"), not changes)
+        if changes:
+            print(changes)
+    except (OSError, subprocess.CalledProcessError):
+        failures += check("Cannot read working tree status", False)
+
+    failures += snapshot()
+    return int(bool(failures))
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] != ["doctor"]:
+        sys.exit("usage: dotfiles doctor")
+    sys.exit(doctor())

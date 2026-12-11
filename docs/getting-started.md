@@ -24,7 +24,8 @@ You can clone the repository anywhere. The rest of this tutorial uses `$PWD`, so
 Before running the manual commands, move existing files, directories and links at the destinations aside. Skip links that already point at the right target. The installer backs up existing files and directories automatically.
 
 ```sh
-mkdir -p ~/.agents/skills ~/.claude/skills
+mkdir -p ~/.local/bin ~/.agents/skills ~/.claude/skills
+ln -sf "$PWD/dotfiles" ~/.local/bin/dotfiles
 ln -sfn "$PWD/.agents/skills/resolve-issue" ~/.agents/skills/resolve-issue
 ln -sfn "$PWD/.agents/skills/resolve-issue" ~/.claude/skills/resolve-issue
 ln -sf "$PWD/shell/.zshrc" ~/.zshrc
@@ -98,6 +99,8 @@ You should see the Starship prompt. Check that the config loaded:
 alias gs               # prints gs='git status'
 git config user.name   # prints Malte Mindedal
 ```
+
+Run `dotfiles doctor` from any directory to check the installed links, managed settings, Git SSH signing configuration and signer entry, working tree and isolated shell snapshot. It reports changed keys without printing values. It skips the snapshot if its script or `shell/.zshrc` differs from the committed version. It exits 1 on drift or an incomplete check. It uses Python 3.9 or later and needs Python 3.11 or the `tomli` module to read TOML. It never signs a commit or repairs files. The signing check can warn until you finish step 6.
 
 ## 6. Set up commit signing
 

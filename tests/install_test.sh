@@ -51,7 +51,8 @@ run_install() {
 }
 
 links_ok() { # links_ok <home>: every target is a symlink into the repo
-  [ "$(readlink "$1/.agents/skills/resolve-issue")" = "$REPO/.agents/skills/resolve-issue" ] &&
+  [ "$(readlink "$1/.local/bin/dotfiles")" = "$REPO/dotfiles" ] &&
+    [ "$(readlink "$1/.agents/skills/resolve-issue")" = "$REPO/.agents/skills/resolve-issue" ] &&
     [ "$(readlink "$1/.claude/skills/resolve-issue")" = "$REPO/.agents/skills/resolve-issue" ] &&
     [ "$(readlink "$1/.zshrc")" = "$REPO/shell/.zshrc" ] &&
     [ "$(readlink "$1/.zprofile")" = "$REPO/shell/.zprofile" ] &&
@@ -86,13 +87,13 @@ NO_KEY='No signing key at ~/.ssh/id_ed25519_git, so git cannot sign commits. Res
 # --- Fresh install ---
 H=$(new_home fresh)
 check "fresh: exits 0" run_install "$H"
-check "fresh: links all fourteen targets into the repo" links_ok "$H"
+check "fresh: links all fifteen targets into the repo" links_ok "$H"
 check "fresh: clones zsh-autosuggestions" \
   grep -qx "git clone --depth 1 https://github.com/zsh-users/zsh-autosuggestions $H/.zsh/plugins/zsh-autosuggestions" "$H.log"
 check "fresh: clones zsh-syntax-highlighting" \
   grep -qx "git clone --depth 1 https://github.com/zsh-users/zsh-syntax-highlighting $H/.zsh/plugins/zsh-syntax-highlighting" "$H.log"
 check "fresh: does not run brew" [ "$(count '^brew' "$H.log")" -eq 0 ]
-check "fresh: prints one line per link" [ "$(count ' -> ' "$H.out")" -eq 14 ]
+check "fresh: prints one line per link" [ "$(count ' -> ' "$H.out")" -eq 15 ]
 check "fresh: on stderr, only the missing signing key notice" [ "$(cat "$H.err")" = "$NO_KEY" ]
 check "fresh: creates ~/.ssh readable only by its owner" test "$(ls -ld "$H/.ssh" | cut -c1-10)" = drwx------
 check "fresh: writes allowed_signers with the signer from git/.gitconfig" [ "$(cat "$H/.ssh/allowed_signers")" = "$SIGNER" ]
@@ -277,8 +278,9 @@ check "relink: replaces stale symlinks" links_ok "$H"
 
 # --- Existing files and directories are moved aside, not lost ---
 H=$(new_home existing)
-mkdir -p "$H/.config" "$H/.claude/skills/resolve-issue" "$H/.agents/skills"
+mkdir -p "$H/.config" "$H/.claude/skills/resolve-issue" "$H/.local/bin" "$H/.agents/skills"
 echo personal > "$H/.claude/skills/resolve-issue/SKILL.md"
+echo original > "$H/.local/bin/dotfiles"
 echo saved > "$H/.agents/skills/resolve-issue"
 echo 'my zshrc' > "$H/.zshrc"
 echo 'my zprofile' > "$H/.zprofile"
@@ -287,16 +289,17 @@ mkdir "$H/.gitignore_global"
 echo 'my file' > "$H/.gitignore_global/inside"
 echo '{"theme": "dark"}' > "$H/.claude/settings.json"
 check "existing: exits 0" run_install "$H"
-check "existing: links all fourteen targets into the repo" links_ok "$H"
+check "existing: links all fifteen targets into the repo" links_ok "$H"
 check "existing: keeps the old ~/.zshrc as a backup" grep -qsx 'my zshrc' "$H"/.zshrc.*.bak
 check "existing: keeps the old ~/.zprofile as a backup" grep -qsx 'my zprofile' "$H"/.zprofile.*.bak
 check "existing: keeps the old ~/.gitconfig as a backup" grep -qsx 'my gitconfig' "$H"/.gitconfig.*.bak
 check "existing: moves a directory out of the way intact" test -f "$H"/.gitignore_global.*.bak/inside
 check "existing: keeps the old ~/.claude/settings.json as a backup" \
   grep -qsx '{"theme": "dark"}' "$H"/.claude/settings.json.*.bak
+check "existing: preserves the old command" grep -qsx original "$H"/.local/bin/dotfiles.*.bak
 check "existing: preserves the Codex skill" grep -qsx saved "$H"/.agents/skills/resolve-issue.*.bak
 check "existing: preserves the Claude skill" grep -qsx personal "$H"/.claude/skills/resolve-issue.*.bak/SKILL.md
-check "existing: reports each backup" [ "$(count 'backed up' "$H.out")" -eq 7 ]
+check "existing: reports each backup" [ "$(count 'backed up' "$H.out")" -eq 8 ]
 check "existing: rerun makes no further backups" run_install "$H"
 check "existing: rerun reports no backups" [ "$(count 'backed up' "$H.out")" -eq 0 ]
 

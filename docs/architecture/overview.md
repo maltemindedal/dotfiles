@@ -7,6 +7,7 @@ The repository stores configuration files for zsh, PowerShell, Starship, Git, an
 ## Layout
 
 ```
+dotfiles                              → ~/.local/bin/dotfiles (macOS)
 .agents/skills/
   resolve-issue                       → ~/.agents/skills/resolve-issue (macOS)
                                       → ~/.claude/skills/resolve-issue (macOS)
@@ -56,6 +57,8 @@ AGENTS.md                             guidelines for agents working in this repo
 **One instructions file for every agent.** `agents/AGENTS.md` is the only copy of the global agent instructions. `install.sh` links it to the global path each agent reads, `~/.claude/CLAUDE.md` for Claude Code and `~/.codex/AGENTS.md` for Codex. Both agents get the same concurrency and pre-PR checks. The Claude rule adds only the specific review instructions for Claude Code.
 
 **One issue skill for both agents.** The installer links the same skill directory into both user skill directories so the workflow follows the owner across repos. Claude Code cloud gets the same text through the pasted setup script. Two agents may share one GitHub account, so claims identify individual runs.
+
+**Diagnostics and verification.** `dotfiles doctor` reads the link list from the installer and compares parsed settings using the same ownership boundaries as installation. It runs the shell snapshot with a temporary home and a stub for SSH key loading. It leaves local preferences alone. The verification skill uses a separate temporary directory per run because parallel agents can start within the same second.
 
 **pstack rules for Claude Code.** pstack comes from the official `cursor/plugins` marketplace. Claude Code loads every file in `~/.claude/rules/` into each session, so the pstack model choices live there instead of behind an `@` import in `agents/AGENTS.md`, which Codex also reads. That plugin has no SessionStart hook, so `claude/rules/poteto-mode.md` says when to use poteto mode. It keeps the hook's criteria: multi-file, design, unknown-cause bug and performance work use it, and small tasks do not.
 

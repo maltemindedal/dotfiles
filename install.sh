@@ -33,6 +33,7 @@ link() {
   printf '%-45s -> %s\n' "$2" "$1"
 }
 
+link dotfiles                "$HOME/.local/bin/dotfiles"
 link .agents/skills/resolve-issue "$HOME/.agents/skills/resolve-issue"
 link .agents/skills/resolve-issue "$HOME/.claude/skills/resolve-issue"
 link shell/.zshrc           "$HOME/.zshrc"
