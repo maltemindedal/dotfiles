@@ -7,6 +7,9 @@ The repository stores configuration files for zsh, PowerShell, Starship, Git, an
 ## Layout
 
 ```
+.agents/skills/
+  resolve-issue                       → ~/.agents/skills/resolve-issue (macOS)
+                                      → ~/.claude/skills/resolve-issue (macOS)
 shell/
   .zshrc                              → ~/.zshrc                (macOS)
   .zprofile                           → ~/.zprofile             (macOS)
@@ -50,7 +53,9 @@ AGENTS.md                             guidelines for agents working in this repo
 
 **Tracked configuration with local overrides.** Both `.zshrc` and `.gitconfig` load an untracked local file. Secrets, absolute paths, and host-specific keys such as `allowedSignersFile` and Windows `ssh.exe` paths go in `~/.zshrc.local` or `~/.gitconfig.local`. On macOS `install.sh` seeds `allowedSignersFile` there when it is unset, and never changes a value already set. The tracked file stays identical on every machine. `.gitconfig` stores the signing key as a literal public key for the same reason.
 
-**One instructions file for every agent.** `agents/AGENTS.md` is the only copy of the global agent instructions. `install.sh` links it to the global path each agent reads, `~/.claude/CLAUDE.md` for Claude Code and `~/.codex/AGENTS.md` for Codex. The repo holds no symlink of its own, because a Windows checkout turns one into a text file.
+**One instructions file for every agent.** `agents/AGENTS.md` is the only copy of the global agent instructions. `install.sh` links it to the global path each agent reads, `~/.claude/CLAUDE.md` for Claude Code and `~/.codex/AGENTS.md` for Codex. Both agents get the same concurrency and pre-PR checks. The Claude rule adds only the specific review instructions for Claude Code.
+
+**One issue skill for both agents.** The installer links the same skill directory into both user skill directories so the workflow follows the owner across repos. Claude Code cloud gets the same text through the pasted setup script. Two agents may share one GitHub account, so claims identify individual runs.
 
 **pstack rules for Claude Code.** pstack comes from the official `cursor/plugins` marketplace. Claude Code loads every file in `~/.claude/rules/` into each session, so the pstack model choices live there instead of behind an `@` import in `agents/AGENTS.md`, which Codex also reads. That plugin has no SessionStart hook, so `claude/rules/poteto-mode.md` says when to use poteto mode. It keeps the hook's criteria: multi-file, design, unknown-cause bug and performance work use it, and small tasks do not.
 

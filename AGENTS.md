@@ -30,7 +30,7 @@ There is no CI. `sh tests/check.sh` is the whole gate before every commit and PR
   - `claude/cloud-setup.sh`: `tests/claude_cloud_setup_test.sh`.
   - `github/labels.tsv` or `github/sync-labels.sh`: `tests/sync_labels_test.sh` and `docs/guides/github-labels.md` (the test checks its label table against `labels.tsv`).
   - `github/ruleset.json`, `github/repo-settings.json` or `github/sync-settings.sh`: `tests/sync_settings_test.sh`, `docs/guides/github-settings.md` (the test checks it names every rule and setting) and the ruleset design decision in `docs/architecture/overview.md`.
-  - `agents/AGENTS.md` or a file in `claude/rules/`: the matching heredoc in `claude/cloud-setup.sh` (the test compares them byte for byte).
+  - `agents/AGENTS.md`, `.agents/skills/resolve-issue/SKILL.md` or a file in `claude/rules/`: the matching heredoc in `claude/cloud-setup.sh` (the test compares them byte for byte).
   - The `attribution` or `includeCoAuthoredBy` values in `claude/settings.json`: the jq filter in `disable_attribution` in `claude/cloud-setup.sh`.
   - The check list in `CONTRIBUTING.md`: `.github/pull_request_template.md`.
   - A new doc: its Diátaxis section in `docs/README.md` and the Documentation table in `README.md`.

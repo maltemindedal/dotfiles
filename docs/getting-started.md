@@ -21,7 +21,12 @@ You can clone the repository anywhere. The rest of this tutorial uses `$PWD`, so
 
 ## 2. Link the shell, Git and agent config
 
+Before running the manual commands, move existing files, directories and links at the destinations aside. Skip links that already point at the right target. The installer backs up existing files and directories automatically.
+
 ```sh
+mkdir -p ~/.agents/skills ~/.claude/skills
+ln -sfn "$PWD/.agents/skills/resolve-issue" ~/.agents/skills/resolve-issue
+ln -sfn "$PWD/.agents/skills/resolve-issue" ~/.claude/skills/resolve-issue
 ln -sf "$PWD/shell/.zshrc" ~/.zshrc
 ln -sf "$PWD/shell/.zprofile" ~/.zprofile
 mkdir -p ~/.config && ln -sf "$PWD/shell/starship.toml" ~/.config/starship.toml
@@ -39,8 +44,6 @@ ln -sf "$PWD/claude/rules/before-a-pr.md" ~/.claude/rules/before-a-pr.md
 chmod go-w "$PWD/ssh/config"
 ln -sf "$PWD/ssh/config" ~/.ssh/config
 ```
-
-`ln -sf` deletes a file already at the link's location, so move any existing `~/.zshrc`, `~/.zprofile`, `~/.gitconfig`, `~/.ssh/config` or `~/.claude/settings.json` you want to keep aside first. `install.sh` does this for you.
 
 `ssh/config` makes every SSH connection use `~/.ssh/id_ed25519_git`, add it to the agent on first use and keep its passphrase in the login keychain. ssh refuses a config that group or others can write, hence the `chmod`.
 

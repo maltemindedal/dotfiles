@@ -1,0 +1,3 @@
+interface:
+  display_name: "Resolve Issue"
+  short_description: "Claim and verify a ready GitHub issue"
