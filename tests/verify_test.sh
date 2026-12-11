@@ -44,5 +44,34 @@ for dir in tests shell docs; do
   fi
 done
 
+# Force identical timestamps, even if the two invocations straddle a second.
+printf '%s\n' '#!/bin/sh' 'echo 20260101-000000' > "$TMP/bin/date"
+chmod +x "$TMP/bin/date"
+verify="$REPO/.agents/skills/verify-dotfiles/scripts/verify.sh"
+run_lint() {
+  env -i HOME="$TMP" PATH="$TMP/bin:/usr/bin:/bin" DOTFILES_VERIFY_ROOT="$TMP/runs" bash "$verify" lint
+}
+run_lint > "$TMP/first" &
+first=$!
+run_lint > "$TMP/second" &
+second=$!
+wait "$first"
+wait "$second"
+set -- "$TMP/runs"/*
+if [ "$#" -eq 2 ] && [ -f "$1/lint.exit" ] && [ -f "$2/lint.exit" ]; then
+  pass "verify.sh: concurrent runs have separate evidence"
+else
+  fail "verify.sh: concurrent runs have separate evidence"
+fi
+# Use the same clean environment for both reads. The user's global ignore
+# file may hide files such as .DS_Store in the live checkout.
+env -i HOME="$TMP" PATH="$TMP/bin:/usr/bin:/bin" git -C "$REPO" \
+  --no-optional-locks status --porcelain=v2 --branch > "$TMP/status"
+if cmp -s "$TMP/status" "$TMP/art-tests/status.txt"; then
+  pass "verify.sh: records commit, branch and working tree state"
+else
+  fail "verify.sh: records commit, branch and working tree state"
+fi
+
 echo
 if [ "$fails" -eq 0 ]; then echo "all verify.sh tests passed"; else echo "$fails verify.sh test(s) failed"; exit 1; fi
