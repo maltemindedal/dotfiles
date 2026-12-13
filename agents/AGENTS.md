@@ -29,6 +29,13 @@ Never add a `Co-Authored-By` or other agent-attribution trailer to a commit mess
 
 Inspect the working tree, staged changes and existing worktrees before editing. Preserve unrelated work. Use a separate worktree or clone for each independent concurrent task. Never stash, discard or overwrite another contributor's changes. If edits overlap, coordinate before proceeding. Inspect the staged diff before committing and include only changes for the current task.
 
+## Local builds and tests
+
+- During edits, run the smallest check that covers the change. Keep the project's full checks, hooks, fresh evidence and independent review before a PR.
+- Reuse the current task's checkout and valid build outputs. Keep separate worktrees for concurrent tasks. Share the package manager's download cache, but keep writable installs, build outputs, test data and services isolated per checkout.
+- Install dependencies when missing, stale or required by the project. Avoid routine clean builds and cache purges. If a cache fails, diagnose it and narrow the repair to the affected entry or checkout.
+- Reuse a verified local build for compatible checks while its inputs are unchanged. Stop services you started when finished and retain the evidence the project requires.
+
 ## Before opening a pull request
 
 For a behaviour change, do both checks below and report what each found in the PR body. Skip them for changes confined to documentation, comments or configuration text that leave behaviour unchanged.
