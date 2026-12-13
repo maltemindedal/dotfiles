@@ -24,7 +24,7 @@ cd ~/Developer/dotfiles
 exec zsh
 ```
 
-`install.sh` creates the symlinks for the shell, Git and Claude Code config and the global agent instructions, links the `resolve-issue` skill for Claude Code and Codex and the `dotfiles` command in `~/.local/bin`, merges the Codex and Cursor CLI settings into `~/.codex/config.toml` and `~/.cursor/cli-config.json`, sets up SSH commit signing (appending the signer to `~/.ssh/allowed_signers` and setting `gpg.ssh.allowedSignersFile` in `~/.gitconfig.local`), clones the zsh plugins and, with `--tools`, installs the optional tools via Homebrew. It is idempotent and can be re-run after `git pull`. A real file already at a link's location, such as an existing `~/.zshrc`, is moved aside to `<name>.<timestamp>.bak`, and so is a Codex or Cursor CLI config before a merge changes it. Restoring the private signing key and the Grok Build app's attribution switch (formerly Cursor's) are manual steps. The equivalent manual steps are in [Getting started](docs/getting-started.md).
+`install.sh` creates the symlinks for the shell, Git and Claude Code config, the pre-PR rule and the global agent instructions, links the `resolve-issue` skill for Claude Code and Codex and the `dotfiles` command in `~/.local/bin`, merges the Codex and Cursor CLI settings into `~/.codex/config.toml` and `~/.cursor/cli-config.json`, sets up SSH commit signing (appending the signer to `~/.ssh/allowed_signers` and setting `gpg.ssh.allowedSignersFile` in `~/.gitconfig.local`), clones the zsh plugins and, with `--tools`, installs the optional tools via Homebrew. It is idempotent and can be re-run after `git pull`. A real file already at a link's location, such as an existing `~/.zshrc`, is moved aside to `<name>.<timestamp>.bak`, and so is a Codex or Cursor CLI config before a merge changes it. Restoring the private signing key and the Grok Build app's attribution switch (formerly Cursor's) are manual steps. The equivalent manual steps are in [Getting started](docs/getting-started.md).
 
 ### Windows
 
@@ -78,7 +78,7 @@ The complete list of aliases, keybindings and options is in the [zsh reference](
 ├── install.sh          macOS installer (symlinks, plugins, optional tools)
 ├── .github/            Issue forms and pull request template
 ├── agents/             Global agent instructions, linked for Claude Code and Codex
-├── claude/             Claude Code settings and pstack rules, cloud setup script
+├── claude/             Claude Code settings, pre-PR rule and cloud setup script
 ├── codex/              Codex settings, merged into ~/.codex/config.toml
 ├── cursor/             Cursor CLI settings, merged into ~/.cursor/cli-config.json
 ├── docs/               Documentation
