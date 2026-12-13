@@ -68,7 +68,7 @@ def compare_settings(name, source, target, parse):
                            or type(current[field]) is not type(value[field]))
             extra = current.keys() - value.keys()
             if name == "Codex":
-                # install.sh replaces [desktop] but preserves [desktop.child].
+                # install.sh replaces a tracked table but preserves separate child tables.
                 for header in re.findall(r"(?m)^[ \t]*\[.*$", text):
                     try:
                         section = parse(header).get(key)

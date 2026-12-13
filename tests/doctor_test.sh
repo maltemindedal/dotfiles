@@ -33,8 +33,18 @@ sed -n 's/^link \([^ ]*\)  *"\$HOME\/\([^"]*\)"$/\1 \2/p' "$root/install.sh" |
 git config -f "$HOME/.gitconfig.local" gpg.ssh.allowedSignersFile '~/.ssh/allowed_signers'
 printf '%s namespaces="git" %s\n' "$(git config -f "$root/git/.gitconfig" user.email)" \
   "$(git config -f "$root/git/.gitconfig" user.signingkey | sed 's/^key:://')" > "$HOME/.ssh/allowed_signers"
-cp "$root/codex/config.toml" "$HOME/.codex/config.toml"
-printf '\n[desktop.other]\nfoo = true\n[desktop."quoted"]\n[desktop . spaced]\n[projects.example]\ntrust_level = "trusted"\n' >> "$HOME/.codex/config.toml"
+cat > "$HOME/.codex/config.toml" <<'EOF'
+project_doc_max_bytes = 65536
+[desktop]
+conversationDetailMode = "STEPS_COMMANDS"
+preventSleepWhileRunning = true
+[desktop.other]
+foo = true
+[desktop."quoted"]
+[desktop . spaced]
+[projects.example]
+trust_level = "trusted"
+EOF
 sed '1a\
   "host": "private-value",
 ' "$root/cursor/cli-config.json" > "$HOME/.cursor/cli-config.json"
