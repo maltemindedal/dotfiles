@@ -25,9 +25,6 @@
   "worktree": {
     "baseRef": "fresh"
   },
-  "enabledPlugins": {
-    "pstack@cursor-plugins": true
-  },
   "extraKnownMarketplaces": {
     "cursor-plugins": {
       "source": {

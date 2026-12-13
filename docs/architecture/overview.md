@@ -28,8 +28,6 @@ agents/
 claude/
   settings.json                       → ~/.claude/settings.json (macOS)
   rules/
-    pstack-models.md                  → ~/.claude/rules/pstack-models.md (macOS)
-    poteto-mode.md                    → ~/.claude/rules/poteto-mode.md (macOS)
     before-a-pr.md                    → ~/.claude/rules/before-a-pr.md (macOS)
   cloud-setup.sh                      Claude Code cloud setup script, not a dotfile
 codex/
@@ -56,11 +54,11 @@ AGENTS.md                             guidelines for agents working in this repo
 
 **One instructions file for every agent.** `agents/AGENTS.md` is the only copy of the global agent instructions. `install.sh` links it to the global path each agent reads, `~/.claude/CLAUDE.md` for Claude Code and `~/.codex/AGENTS.md` for Codex. Both agents get the same concurrency and pre-PR checks. The Claude rule adds only the specific review instructions for Claude Code.
 
-**One issue skill for both agents.** The installer links the same skill directory into both user skill directories so the workflow follows the owner across repos. Claude Code cloud gets the same text through the pasted setup script. Two agents may share one GitHub account, so claims identify individual runs.
+**One issue skill for both agents.** The installer links the same skill directory into both user skill directories so the workflow follows the owner across repos. Two agents may share one GitHub account, so claims identify individual runs.
+
+**Claude Code cloud.** The setup script copies the shared instructions and the pre-PR rule. Manage plugins and skills separately so running setup again preserves the user’s choices.
 
 **Diagnostics and verification.** `dotfiles doctor` reads the link list from the installer and compares parsed settings using the same ownership boundaries as installation. It runs the shell snapshot with a temporary home and a stub for SSH key loading. It leaves local preferences alone. The verification skill uses a separate temporary directory per run because parallel agents can start within the same second.
-
-**pstack rules for Claude Code.** pstack comes from the official `cursor/plugins` marketplace. Claude Code loads every file in `~/.claude/rules/` into each session, so the pstack model choices live there instead of behind an `@` import in `agents/AGENTS.md`, which Codex also reads. That plugin has no SessionStart hook, so `claude/rules/poteto-mode.md` says when to use poteto mode. It keeps the hook's criteria: multi-file, design, unknown-cause bug and performance work use it, and small tasks do not.
 
 **Optional dependencies.** `.zshrc` checks for optional tools before it runs their setup code, and it checks for plugin files with `[ -f … ]`. The shell works on macOS without those tools. It exports the `FZF_*_COMMAND` variables only when `fd` exists because empty values disable the fzf widgets.
 
