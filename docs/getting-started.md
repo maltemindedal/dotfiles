@@ -60,7 +60,11 @@ cp -n "$PWD/codex/config.toml" ~/.codex/config.toml
 cp -n "$PWD/cursor/cli-config.json" ~/.cursor/cli-config.json
 ```
 
-`cp -n` leaves an existing file alone. `install.sh` merges into an existing file instead: the keys and tables the repo file names replace the live ones, and the rest of the live file stays. It backs up the old file to `<name>.<timestamp>.bak` first, and writes nothing when the result is already the live file. The Cursor merge needs `jq`, which recent macOS versions ship in `/usr/bin`; without it, `install.sh` warns and leaves an existing file alone. Both files turn off agent attribution in commits and PRs. A change you make to one of those keys in the app is undone by the next `./install.sh`, so make it in the repo file too.
+`cp -n` leaves an existing file alone. `install.sh` merges the repo's settings into it and backs up the old file to `<name>.<timestamp>.bak` before writing any changes.
+
+For Codex, the installer sets only `project_doc_max_bytes` to 65536. Manage desktop preferences in Codex. The installer leaves them alone and `dotfiles doctor` ignores them.
+
+For the Cursor CLI, the installer turns off commit and PR attribution. The merge needs `jq`. If it is missing, the installer warns and leaves the existing Cursor file alone.
 
 ## 3. Install the zsh plugins
 

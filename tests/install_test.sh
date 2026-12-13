@@ -127,6 +127,21 @@ check "rerun: adds no second signer" [ "$(cat "$H/.ssh/allowed_signers")" = "$SI
 check "rerun: keeps allowedSignersFile" grep -q 'gpg.ssh.allowedSignersFile (kept)$' "$H.out"
 check "rerun: leaves ~/.gitconfig.local byte-identical" cmp -s "$H/.gitconfig.local" "$H.local"
 
+# --- Codex owns desktop preferences, including nested theme settings ---
+cat > "$H/.codex/config.toml" <<'EOF'
+project_doc_max_bytes = 65536
+
+[desktop]
+conversationDetailMode = "STEPS_COMMANDS"
+preventSleepWhileRunning = true
+
+[desktop.appearanceDarkChromeTheme]
+contrast = 60
+EOF
+cp "$H/.codex/config.toml" "$H.desktop"
+check "desktop: exits 0" run_install "$H"
+check "desktop: preserves Codex preferences and themes" cmp -s "$H.desktop" "$H/.codex/config.toml"
+
 # --- SSH signing setup keeps what is already there ---
 H=$(new_home signers)
 mkdir -m 700 "$H/.ssh"
