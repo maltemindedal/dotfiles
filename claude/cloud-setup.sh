@@ -90,6 +90,7 @@ Inspect the working tree, staged changes and existing worktrees before editing. 
 ## Local builds and tests
 
 - Use the project's normal tools and commands with full native concurrency. Preserve diagnostic output and report failures and skips with log paths.
+- Where supported, use the verifier's own options to give each concurrent run a distinct evidence path or run ID and reuse it across that run's related steps.
 - During edits, run the smallest check that covers the change. Keep the project's full checks, hooks, fresh evidence and independent review before a PR.
 - Reuse the current task's checkout and valid build outputs. Keep separate worktrees for concurrent tasks. Share the package manager's download cache, but keep writable installs, build outputs, test data, ports and services isolated per checkout.
 - Install dependencies when missing, stale or required by the project. Avoid routine clean builds and cache purges. If a cache fails, diagnose it and narrow the repair to the affected entry or checkout.
