@@ -1,6 +1,7 @@
 """Cooperative admission for foreground commands on one Mac."""
 
 import argparse
+import errno
 import fcntl
 import os
 import re
@@ -11,6 +12,12 @@ import sys
 import time
 
 QUEUE = f"/private/tmp/dotfiles-budget-{os.getuid()}"
+
+
+def diagnostic(message):
+    # print(file=None) would send diagnostics to the child's output stream.
+    if sys.stderr is not None:
+        print(f"dotfiles: {message}", file=sys.stderr)
 
 
 def under_pressure():
@@ -99,15 +106,20 @@ def admit(mode, timeout):
                         name = f"{number}.{mode}"
                         ticket = os.open(name, os.O_RDONLY | os.O_CREAT | os.O_EXCL,
                                          0o600, dir_fd=directory)
+                        # Do not reopen a standard stream the caller closed.
+                        if ticket < 3:
+                            low = ticket
+                            ticket = fcntl.fcntl(low, fcntl.F_DUPFD_CLOEXEC, 3)
+                            os.close(low)
                         fcntl.flock(ticket, fcntl.LOCK_EX)
                         jobs[number] = (mode, False)
                     if ready(jobs, number, exclusive):
                         os.rename(name, name + ".running", src_dir_fd=directory, dst_dir_fd=directory)
-                        return ticket, len(jobs)
+                        return ticket
                 finally:
                     fcntl.flock(directory, fcntl.LOCK_UN)
                 if registering and timeout:
-                    print(f"dotfiles: waiting for {mode} capacity", file=sys.stderr)
+                    diagnostic(f"waiting for {mode} capacity")
                 delay = 0.2
             left = deadline - time.monotonic()
             if left > 0:
@@ -120,6 +132,20 @@ def admit(mode, timeout):
         raise
     finally:
         os.close(directory)
+
+
+def inherited_fds():
+    # Keep the caller's logs and jobserver pipes. Python opens the queue
+    # ticket and other internal descriptors with close-on-exec set.
+    for name in os.listdir("/dev/fd"):
+        fd = int(name)
+        try:
+            if fd > 2 and os.get_inheritable(fd):
+                yield fd
+        except OSError as error:
+            # listdir's own descriptor has already closed.
+            if error.errno != errno.EBADF:
+                raise
 
 
 def run(command, env, ticket):
@@ -147,9 +173,19 @@ def run(command, env, ticket):
 
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, forward)
+    # Flush before handing off the streams so shutdown has nothing to write.
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None:
+            stream.flush()
     # A killed wrapper cannot forward SIGKILL. Keep its reservation while
     # the foreground command still has the ticket open.
-    child = subprocess.Popen(command, env=env, start_new_session=separate, pass_fds=(ticket,))
+    inherited = tuple(inherited_fds())
+    child = subprocess.Popen(command, env=env, start_new_session=separate,
+                             pass_fds=(*inherited, ticket))
+    # Only the child should hold the caller's pipe ends while we wait.
+    os.closerange(0, 3)
+    for fd in inherited:
+        os.close(fd)
     for sig in pending:
         forward(sig, None)
     status = child.wait()
@@ -172,31 +208,21 @@ def main():
     ticket = None
     if sys.platform == "darwin" and not env.get("CI") and not env.get("DOTFILES_BUDGET_ACTIVE"):
         try:
-            ticket, count = admit(args.mode, args.timeout)
+            ticket = admit(args.mode, args.timeout)
         except TimeoutError as error:
-            print(f"dotfiles: {error}", file=sys.stderr)
+            diagnostic(error)
             return 75
         except OSError as error:
-            print(f"dotfiles: cannot use queue: {error}", file=sys.stderr)
+            diagnostic(f"cannot use queue: {error}")
             return 1
         env["DOTFILES_BUDGET_ACTIVE"] = args.mode
-        hint = env.get("AGENT_TEST_WORKERS", "")
-        if not re.fullmatch("[1-9][0-9]*", hint):
-            env.pop("AGENT_TEST_WORKERS", None)
-            hint = ""
-        if args.mode == "test" and count >= 3:
-            limit = 4 if count < 6 else 2
-            # Only a single digit can lower the suggestion.
-            if len(hint) == 1:
-                limit = min(limit, int(hint))
-            env["AGENT_TEST_WORKERS"] = str(limit)
     try:
         if ticket is None:
             signal.signal(signal.SIGPIPE, signal.SIG_DFL)
             os.execvpe(command[0], command, env)
         return run(command, env, ticket)
     except OSError as error:
-        print(f"dotfiles: {error}", file=sys.stderr)
+        diagnostic(error)
         return 127 if isinstance(error, FileNotFoundError) else 126
     finally:
         if ticket is not None:
