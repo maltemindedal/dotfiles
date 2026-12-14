@@ -39,8 +39,8 @@ Inspect the working tree, staged changes and existing worktrees before editing. 
 ## Parallel builds
 
 - Keep reading, editing, small checks and reviews in parallel. Start a read-only review with the diff and tracked sources. Install dependencies only when a check needs them.
-- On a local Mac with the runner available, use `dotfiles test -- COMMAND ...` for substantial test runs. Use `dotfiles heavy -- COMMAND ...` for large builds, costly installs and full browser or database suites. Wrap the outer foreground command once. Keep servers outside the queue. Run normally in CI or without the runner.
-- Let participating projects read the optional `AGENT_TEST_WORKERS` hint. Preserve explicit settings, lower limits, concurrency tests and required checks. A queue timeout (75) means the command did not start. Check the diagnostic before retrying.
+- On a local Mac with Python 3.9 or later and the runner available, use `dotfiles test -- COMMAND ...` for substantial test runs. Use `dotfiles heavy -- COMMAND ...` for large builds, costly installs and full browser or database suites. Wrap the outer foreground command once. Queue a race or stress test as a whole so its participants can run together. Keep servers outside the queue. Run normally in CI or without the prerequisites.
+- Keep each project's own parallelism settings, concurrency tests and required checks. Preserve logs and report failures and skips. Treat exit 75 as a command that never started only when the runner reports `dotfiles: queue timeout, command did not start`. Otherwise report the command’s exit status.
 - Check ports, database names, container names and output paths before starting services. Isolate each run or queue conflicting commands. Batch related edits and report the first useful failure with its log path.
 
 ## Before opening a pull request

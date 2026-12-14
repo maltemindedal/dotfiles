@@ -24,6 +24,9 @@ elif [ "${PROBE:-0}" = serial ]; then
   [ ! -f tests/started ] || exit 1
 fi
 echo 'ok   hidden passing case'
+printf 'ok   \377hidden\n'
+echo 'skip optional case'
+echo 'ok   optional tool: skipped, missing'
 CASE
 printf 'touch tests/started\n' > "$TMP/repo/tests/b_test.sh"
 fails=0
@@ -36,15 +39,15 @@ run_gate() {
   (cd "$TMP" && env PATH="$TMP/bin:/usr/bin:/bin" DOTFILES_TEST_JOBS="$1" PROBE="$2" \
     sh "$TMP/repo/tests/check.sh") > "$TMP/out" 2>&1
 }
-CI='' AGENT_TEST_WORKERS=1 check run_gate "" serial
-CI='' AGENT_TEST_WORKERS=1 check run_gate 2 1
-CI=true AGENT_TEST_WORKERS=1 check run_gate "" 1
-CI='' AGENT_TEST_WORKERS=invalid check run_gate "" 1
+check run_gate "" 1
+check run_gate 2 1
 check run_gate 4 1
 cp "$TMP/out" "$TMP/parallel"
-check run_gate 1 0
+check run_gate 1 serial
 check cmp "$TMP/parallel" "$TMP/out"
 check grep -qx 'all checks passed' "$TMP/out"
+check grep -qx '     skip optional case' "$TMP/out"
+check grep -qx '     skip optional tool: missing' "$TMP/out"
 if grep -q 'hidden passing case' "$TMP/out"; then fails=$((fails + 1)); echo 'FAIL passing output leaked'; fi
 
 printf 'echo "ok   hidden passing case"\necho "failure detail" >&2\nexit 1\n' > "$TMP/repo/tests/a_test.sh"

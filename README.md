@@ -56,13 +56,13 @@ dotfiles test -- sh tests/check.sh
 dotfiles heavy --timeout 1800 -- pnpm build
 ```
 
-Wrap the outer foreground command once. Use `heavy` for large builds, costly installs and full browser or database suites. It waits for earlier participants to finish and runs alone. Later tests wait behind it. Keep servers outside the queue. A background process that inherits the ticket can hold the queue open. Give each checkout its own ports, data and build outputs.
+Wrap the outer foreground command once. For race and stress tests, wrap the whole harness so its participants can run together. Use `heavy` for large builds, costly installs and full browser or database suites. It waits for earlier participants to finish and runs alone. Later tests wait behind it. Keep servers outside the queue. A background process that inherits the ticket can hold the queue open. Give each checkout its own ports, data and build outputs.
 
-In a terminal, use Ctrl-C to interrupt the whole foreground group. The runner waits for cleanup and does not repeat the interrupt. With terminal input, send SIGINT to the group. A SIGTERM or SIGHUP sent to the wrapper alone reaches its direct child. With piped input the runner forwards cancellation to the command’s process group.
+The child inherits standard input, output, error and any other inheritable file descriptors, including open logs and jobserver pipes. In a terminal, use Ctrl-C to interrupt the whole foreground group. The runner waits for cleanup and does not repeat the interrupt. With terminal input, send SIGINT to the group. A SIGTERM or SIGHUP sent to the wrapper alone reaches its direct child. With piped input the runner forwards cancellation to the command’s process group.
 
-At admission, `test` counts running and queued commands for this user, including itself. With one or two it supplies no new limit. With three to five it suggests `AGENT_TEST_WORKERS=4`, and with six or more it suggests `2`. It keeps smaller positive integer hints. Only projects that read the hint adjust their defaults. Explicit project settings take priority. **Running commands cannot be resized.** Under macOS memory pressure new tests wait their turn. If the pressure reading is unavailable, the job count still works.
+Ordinary tests can run together. Under macOS memory pressure, new tests wait for their turn to run alone. If the pressure reading is unavailable, ordinary tests can still overlap. Both modes leave each project’s parallelism settings and defaults alone.
 
-The default wait is 900 seconds. Use `--timeout 0` to try once. A queue timeout prints a diagnostic and exits 75 before starting the command. Otherwise the command controls the exit status. Nested calls reuse the outer admission. A non-empty `CI` or another Unix host bypasses coordination. Without the runner, use the normal project command.
+The default wait is 900 seconds. Use `--timeout 0` to try once. A queue timeout prints `dotfiles: queue timeout, command did not start` and exits 75. Without that diagnostic, exit 75 can come from the command itself. Nested calls reuse the outer admission. A non-empty `CI` or another Unix host bypasses coordination. If the prerequisites are missing, run the project command directly.
 
 ## Documentation
 
