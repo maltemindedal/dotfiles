@@ -1,9 +1,16 @@
-# Feature map: dotfiles
+# Dotfiles verification
 
-| Feature | Driven by | Notes |
+Run the focused suite with `sh tests/<name>_test.sh`. The `gate` step includes all these suites.
+
+| Feature | Suite | What the check proves |
 | --- | --- | --- |
-| zsh config (`shell/.zshrc`): aliases, options, keybindings, optional tools | `gate` (`zsh -n`, `tests/zshrc_test.sh`) | Starship prompt rendering is not checked |
-| Git config (`git/.gitconfig`, `.gitconfig.windows`, `.gitignore_global`) | `gate` (`git config -l`, docs test) | Values are only compared with `docs/reference/git.md` |
-| `install.sh` (symlinks, Codex and Cursor CLI merges, backups, plugins, `--tools`) | `gate` (`tests/install_test.sh`, temp HOME, stub git/brew), `install` (flags) | Real `brew install` and network clones are never run |
-| Docs list every alias, option, key and link | `gate` (`tests/docs_test.sh`) | Prose and keybindings are not caught |
-| Windows PowerShell profile | `pwsh` | SKIP unless `pwsh` is installed |
+| Interactive shell | `zshrc`, `zprofile` | Startup, PATH, aliases, completion caching, the active keymap and all seven key sequences without optional tools |
+| Claude Code snapshot | `snapshot` | Non-interactive startup stays quiet. The copied nvm function forwards arguments to a stub in a fresh shell. |
+| Git | `gitconfig`, `install` | Ignore rules, signer configuration and commit-message hooks on supported Git versions. No private key is used to sign. |
+| Installation | `install` | Temporary home, links, settings merges, backup collisions and reruns. Network clones and Homebrew use stubs. |
+| Diagnostics | `doctor` | Healthy and changed fixtures, read-only behaviour and private setting values |
+| Agent setup and GitHub | `claude_cloud_setup`, `sync_labels`, `sync_settings` | Cloud setup in temporary homes and GitHub changes through a stub CLI |
+| Prompt and references | `starship`, `docs` | Preset integrity and config tables. Prompt appearance and prose require separate review. |
+| Verification | `check`, `verify` | Concurrent runs, separate evidence, failed commands and skipped cases |
+
+The separate `install` step checks argument handling. The `pwsh` step parses the Windows profile without running it. Missing optional tools appear as skips.

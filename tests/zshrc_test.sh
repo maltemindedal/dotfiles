@@ -59,6 +59,19 @@ check "PATH: prepends ~/.local/bin, bun and pnpm in order" \
 check "PATH: reloading does not duplicate entries" \
   test "$(zi "$H" 'source ~/.zshrc; print -r -- ${#${(M)path:#$HOME/.local/bin}}')" = 1
 
+# Query the active keymap after startup, including any optional initialisation.
+bindings=$(zi "$H" 'bindkey -lL main
+  for key in "^[[A" "^[[B" "^[[1;3C" "^[[1;3D" "^[[H" "^[[F" "^[[3~"; do bindkey "$key"; done')
+check "keybindings: Emacs mode, history search, word motion, Home, End and Delete" \
+  test "$bindings" = 'bindkey -A emacs main
+"^[[A" up-line-or-beginning-search
+"^[[B" down-line-or-beginning-search
+"^[[1;3C" forward-word
+"^[[1;3D" backward-word
+"^[[H" beginning-of-line
+"^[[F" end-of-line
+"^[[3~" delete-char'
+
 # Exercise the documented local setup with and without Vite+.
 H=$(new_home vite)
 sed -n '/^if .*vite-plus\/env/,/^fi$/p' "$REPO/docs/guides/machine-specific-overrides.md" > "$H/.zshrc.local"
