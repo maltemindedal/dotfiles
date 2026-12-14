@@ -47,13 +47,6 @@ expect_out() { # expect_out <name> <line>
 }
 
 run_setup works
-for rule in 'dotfiles test --' 'dotfiles heavy --' 'Python 3.9 or later' 'dotfiles: queue timeout, command did not start'; do
-  if grep -qF "$rule" "$home/.claude/CLAUDE.md"; then
-    pass "works: includes $rule"
-  else
-    fail "works: missing $rule"
-  fi
-done
 expect_out works "zsh: apt-get not on PATH, skipping"
 
 imports_ok=1

@@ -23,7 +23,6 @@ git/
 ssh/
   config                              → ~/.ssh/config           (macOS)
 agents/
-  budget.py                           local test and build queue for dotfiles (macOS)
   AGENTS.md                           → ~/.claude/CLAUDE.md     (macOS)
                                       → ~/.codex/AGENTS.md      (macOS)
 claude/
@@ -55,9 +54,7 @@ AGENTS.md                             guidelines for agents working in this repo
 
 **One instructions file for every agent.** `agents/AGENTS.md` is the only copy of the global agent instructions. `install.sh` links it to the global path each agent reads, `~/.claude/CLAUDE.md` for Claude Code and `~/.codex/AGENTS.md` for Codex. Both agents get the same concurrency and pre-PR checks. The Claude rule adds only the specific review instructions for Claude Code.
 
-**Cooperative local tests.** The existing `dotfiles` command loads `agents/budget.py` on demand. A private per-user directory under `/private/tmp` lets independent checkouts share a queue without a daemon. The directory lock protects admission. Each runner holds a separate ticket lock until its command finishes. The next admission removes abandoned tickets, including those left by a crash. Tickets contain no command arguments. Heavy jobs take turns in arrival order and hold back later tests. Ordinary tests can overlap. A memory warning or critical reading makes new admissions exclusive. The queue controls when a command starts. Each project keeps its own parallelism settings so that running other checks cannot change the concurrency a suite exercises.
-
-**Inherited file descriptors.** The child needs the caller's open logs and jobserver pipes as well as a read-only ticket to keep its place if the runner dies. After launch the runner closes its copies of the standard streams and other inherited descriptors. Otherwise a waiting runner can keep a pipe open after the child closes its writer.
+**Older agent sessions.** Sessions can retain instructions from before an update. The two older command forms use `exec` so those sessions can still run commands with the same process ID, open streams and exit status.
 
 **One issue skill for both agents.** The installer links the same skill directory into both user skill directories so the workflow follows the owner across repos. Two agents may share one GitHub account, so claims identify individual runs.
 
