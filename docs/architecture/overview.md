@@ -23,6 +23,7 @@ git/
 ssh/
   config                              → ~/.ssh/config           (macOS)
 agents/
+  budget.py                           local test and build queue for dotfiles (macOS)
   AGENTS.md                           → ~/.claude/CLAUDE.md     (macOS)
                                       → ~/.codex/AGENTS.md      (macOS)
 claude/
@@ -53,6 +54,8 @@ AGENTS.md                             guidelines for agents working in this repo
 **Tracked configuration with local overrides.** Both `.zshrc` and `.gitconfig` load an untracked local file. Secrets, absolute paths, and host-specific keys such as `allowedSignersFile` and Windows `ssh.exe` paths go in `~/.zshrc.local` or `~/.gitconfig.local`. On macOS `install.sh` seeds `allowedSignersFile` there when it is unset, and never changes a value already set. The tracked file stays identical on every machine. `.gitconfig` stores the signing key as a literal public key for the same reason.
 
 **One instructions file for every agent.** `agents/AGENTS.md` is the only copy of the global agent instructions. `install.sh` links it to the global path each agent reads, `~/.claude/CLAUDE.md` for Claude Code and `~/.codex/AGENTS.md` for Codex. Both agents get the same concurrency and pre-PR checks. The Claude rule adds only the specific review instructions for Claude Code.
+
+**Cooperative local tests.** The existing `dotfiles` command loads `agents/budget.py` on demand. A private per-user directory under `/private/tmp` lets independent checkouts share a queue without a daemon. The directory lock protects admission. Each runner holds a separate ticket lock until its command finishes. The next admission removes abandoned tickets, including those left by a crash. Tickets contain no command arguments. Heavy jobs take turns in arrival order and hold back later tests. Ordinary tests can overlap so the worker hint reflects actual demand. A memory warning or critical reading makes new admissions exclusive. No shell startup code, persistent worker setting or change to a running command is needed.
 
 **One issue skill for both agents.** The installer links the same skill directory into both user skill directories so the workflow follows the owner across repos. Two agents may share one GitHub account, so claims identify individual runs.
 
