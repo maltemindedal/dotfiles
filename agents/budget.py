@@ -130,6 +130,10 @@ def run(command, env, ticket):
     child = None
 
     def forward(sig, frame):
+        # Ctrl-C already reaches the entire foreground process group.
+        # Wait for the child's cleanup without sending a second interrupt.
+        if not separate and sig == signal.SIGINT:
+            return
         if child is None:
             pending.append(sig)
             return

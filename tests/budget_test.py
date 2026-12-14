@@ -2,6 +2,7 @@
 
 import os
 import select
+import signal
 import subprocess
 import sys
 import tempfile
@@ -33,11 +34,13 @@ class Budget(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
-    def start(self, mode="test", command=HOLD, timeout=10, **env):
+    def start(self, mode="test", command=HOLD, timeout=10, terminal=None, **env):
         proc = subprocess.Popen(
             [*RUNNER, mode, "--timeout", str(timeout), "--", *command],
             cwd=self.root, env={"PATH": os.environ["PATH"], **env},
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            stdin=subprocess.PIPE if terminal is None else terminal,
+            start_new_session=terminal is not None,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
         )
         self.addCleanup(proc.communicate, timeout=5)
         self.addCleanup(proc.terminate)
@@ -90,6 +93,35 @@ class Budget(unittest.TestCase):
             proc.terminate()
             self.assertEqual(proc.wait(timeout=5), 143)
         self.finish(self.start("heavy", command=HINT, timeout=0))
+
+    def test_terminal_interrupt(self):
+        master, slave = os.openpty()
+        self.addCleanup(os.close, master)
+        self.addCleanup(os.close, slave)
+        command = [sys.executable, "-c", """
+import signal
+signal.signal(signal.SIGINT, lambda *_: print("interrupt", flush=True))
+print("ready", flush=True)
+input()
+raise SystemExit(42)
+"""]
+        proc = self.start("heavy", command, terminal=slave)
+        self.assertEqual(self.line(proc.stdout), "ready")
+        # Let the child handle the group interrupt before the wrapper resumes.
+        # This prevents two SIGINTs coalescing and hiding a duplicate delivery.
+        proc.send_signal(signal.SIGSTOP)
+        try:
+            os.waitpid(proc.pid, os.WUNTRACED)
+            os.killpg(proc.pid, signal.SIGINT)
+            self.assertEqual(self.line(proc.stdout), "interrupt")
+        finally:
+            proc.send_signal(signal.SIGCONT)
+        self.finish(self.start(timeout=0, command=HINT), 75)
+        os.write(master, b"done\n")
+        out, err = proc.communicate(timeout=5)
+        self.assertEqual(proc.returncode, 42, err)
+        self.assertEqual(out, "")
+        self.finish(self.start(timeout=0, command=HINT))
 
     def test_killed_wrapper_and_deadline(self):
         heavy = self.running("unset", mode="heavy")

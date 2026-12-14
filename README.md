@@ -58,7 +58,7 @@ dotfiles heavy --timeout 1800 -- pnpm build
 
 Wrap the outer foreground command once. Use `heavy` for large builds, costly installs and full browser or database suites. It waits for earlier participants to finish and runs alone. Later tests wait behind it. Keep servers outside the queue. A background process that inherits the ticket can hold the queue open. Give each checkout its own ports, data and build outputs.
 
-In a terminal, use Ctrl-C to interrupt the whole foreground group. Signalling the wrapper alone with terminal input only forwards the signal to its direct child. With piped input the runner forwards cancellation to the command’s process group.
+In a terminal, use Ctrl-C to interrupt the whole foreground group. The runner waits for cleanup and does not repeat the interrupt. With terminal input, send SIGINT to the group. A SIGTERM or SIGHUP sent to the wrapper alone reaches its direct child. With piped input the runner forwards cancellation to the command’s process group.
 
 At admission, `test` counts running and queued commands for this user, including itself. With one or two it supplies no new limit. With three to five it suggests `AGENT_TEST_WORKERS=4`, and with six or more it suggests `2`. It keeps smaller positive integer hints. Only projects that read the hint adjust their defaults. Explicit project settings take priority. **Running commands cannot be resized.** Under macOS memory pressure new tests wait their turn. If the pressure reading is unavailable, the job count still works.
 
