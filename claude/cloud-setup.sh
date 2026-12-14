@@ -89,17 +89,11 @@ Inspect the working tree, staged changes and existing worktrees before editing. 
 
 ## Local builds and tests
 
+- Use the project's normal tools and commands with full native concurrency. Preserve diagnostic output and report failures and skips with log paths.
 - During edits, run the smallest check that covers the change. Keep the project's full checks, hooks, fresh evidence and independent review before a PR.
-- Reuse the current task's checkout and valid build outputs. Keep separate worktrees for concurrent tasks. Share the package manager's download cache, but keep writable installs, build outputs, test data and services isolated per checkout.
+- Reuse the current task's checkout and valid build outputs. Keep separate worktrees for concurrent tasks. Share the package manager's download cache, but keep writable installs, build outputs, test data, ports and services isolated per checkout.
 - Install dependencies when missing, stale or required by the project. Avoid routine clean builds and cache purges. If a cache fails, diagnose it and narrow the repair to the affected entry or checkout.
 - Reuse a verified local build for compatible checks while its inputs are unchanged. Stop services you started when finished and retain the evidence the project requires.
-
-## Parallel builds
-
-- Keep reading, editing, small checks and reviews in parallel. Start a read-only review with the diff and tracked sources. Install dependencies only when a check needs them.
-- On a local Mac with Python 3.9 or later and the runner available, use `dotfiles test -- COMMAND ...` for substantial test runs. Use `dotfiles heavy -- COMMAND ...` for large builds, costly installs and full browser or database suites. Wrap the outer foreground command once. Queue a race or stress test as a whole so its participants can run together. Keep servers outside the queue. Run normally in CI or without the prerequisites.
-- Keep each project's own parallelism settings, concurrency tests and required checks. Preserve logs and report failures and skips. Treat exit 75 as a command that never started only when the runner reports `dotfiles: queue timeout, command did not start`. Otherwise report the command’s exit status.
-- Check ports, database names, container names and output paths before starting services. Isolate each run or queue conflicting commands. Batch related edits and report the first useful failure with its log path.
 
 ## Before opening a pull request
 
