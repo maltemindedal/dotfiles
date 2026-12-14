@@ -49,6 +49,19 @@ The complete list of aliases, keybindings and options is in the [zsh reference](
 
 Run project commands directly. For sessions that still use `dotfiles test -- COMMAND ...` or `dotfiles heavy -- COMMAND ...`, both forms immediately replace `dotfiles` with the command. They accept `--timeout SECONDS` before `--` for compatibility. There is no waiting queue and the option does not limit the command's runtime.
 
+### Personal verification
+
+Codex and Claude Code use the shared instructions when they work on a project. No Git hook or background process is required. Run the helper from a checkout with Python 3.9 or later.
+
+- `dotfiles verify plan [REF]` compares with the merge base of REF (default `origin/main`) and HEAD. It lists committed, staged, unstaged and untracked paths, plus test name matches and potential cache inputs. Inspect project guidance for any additional requirements. A personal guide at `$(git rev-parse --git-common-dir)/info/verification.md` is shared by linked worktrees. It stays local to that clone. Check its assumptions against the current branch.
+- `dotfiles verify setup -- COMMAND ...` runs the specified setup from the checkout root. The helper refuses a second simultaneous setup in that checkout. Check what the project requires before running an install. Other commands, checkouts and test workers are independent.
+- For a missing install, agents can use `dotfiles verify setup --preset NAME` after checking the project instructions. Choose `pnpm` for a frozen install or `pnpm-no-hooks` when the project requires `--ignore-scripts`. The `uv`, `uv-all` and `uv-speedups` presets use locked sync with default groups, all groups, or the dev group and speedups extra respectively. Presets refuse an existing install. Inspect workspace settings, environment and hooks first. The helper does not sandbox package managers. Follow native instructions for stale installs.
+- `dotfiles verify cache LOG ...` lists matching lines from local logs. Keep these private. Check the original logs and compare flags, source, environment and tool versions before attributing a miss or claiming a fresh run.
+- `dotfiles verify prove BASE_DIR -- PROBE ...` runs one explicit probe against a clean ancestor checkout and the current checkout. Give it an absolute path outside both trees. A probe that observes the specific bug writes `reproduced` to `$DOTFILES_OBSERVATION`. When it confirms the expected behaviour it writes `fixed`. Both observations require exit 0. Exit non-zero on any unexpected state. The helper requires those two observations in order, even if a command exited 0.
+- `dotfiles verify bench BASE_DIR -- COMMAND ...` runs three alternating pairs, prints individual wall times and medians on stderr and stops on failure. Check output equivalence and use the project's own benchmark for performance decisions.
+
+Prepare each checkout with its own dependencies, ports and disposable data. Verify revisions, pending edits and inherited environment before comparing. Both commands inherit the terminal and environment. Use the project's evidence paths to retain private logs. These helpers neither capture secrets nor replace the full checks.
+
 ## Documentation
 
 | Document | Contents |
