@@ -1,5 +1,5 @@
 #!/bin/sh
-# Cloud setup copies the shared instructions and pre-PR rule without installing
+# Cloud setup copies the shared instructions without installing
 # plugins or skills. Exercise zsh setup and attribution in an isolated home.
 #
 #   sh tests/claude_cloud_setup_test.sh
@@ -33,10 +33,11 @@ run_setup() { # run_setup <name>
     fail "$name: exits 0"
     sed 's/^/     |/' "$TMP/$name/out"
   fi
-  for pair in agents/AGENTS.md:CLAUDE.md claude/rules/before-a-pr.md:rules/before-a-pr.md; do
-    src=${pair%%:*} f=${pair#*:}
-    if cmp -s "$REPO/$src" "$home/.claude/$f"; then pass "$name: writes $f identical to $src"; else fail "$name: writes $f identical to $src"; fi
-  done
+  if cmp -s "$REPO/agents/AGENTS.md" "$home/.claude/CLAUDE.md"; then
+    pass "$name: copies the shared instructions"
+  else
+    fail "$name: copies the shared instructions"
+  fi
 }
 
 expect_out() { # expect_out <name> <line>
@@ -64,10 +65,10 @@ if [ -e "$TMP/works/home/claude.log" ] || [ -e "$TMP/works/home/.claude/skills" 
 else
   pass "works: leaves plugin and skill installation to the user"
 fi
-if [ "$(ls -A "$TMP/works/home/.claude/rules")" = before-a-pr.md ]; then
-  pass "works: writes only the pre-PR rule"
+if [ ! -e "$TMP/works/home/.claude/rules" ]; then
+  pass "works: leaves Claude rules to the user"
 else
-  fail "works: writes only the pre-PR rule"
+  fail "works: leaves Claude rules to the user"
 fi
 
 stub_apt() { # stub_apt <exit code>

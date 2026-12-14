@@ -34,7 +34,6 @@ link() {
 }
 
 link dotfiles                "$HOME/.local/bin/dotfiles"
-link agents/verify.py        "$HOME/.local/bin/agents"
 link .agents/skills/resolve-issue "$HOME/.agents/skills/resolve-issue"
 link .agents/skills/resolve-issue "$HOME/.claude/skills/resolve-issue"
 link shell/.zshrc           "$HOME/.zshrc"
@@ -45,7 +44,6 @@ link git/.gitignore_global  "$HOME/.gitignore_global"
 link claude/settings.json   "$HOME/.claude/settings.json"
 link agents/AGENTS.md       "$HOME/.claude/CLAUDE.md"
 link agents/AGENTS.md       "$HOME/.codex/AGENTS.md"
-link claude/rules/before-a-pr.md   "$HOME/.claude/rules/before-a-pr.md"
 
 # ssh refuses a config that others can write, and the private key belongs in a
 # directory only the owner can open.

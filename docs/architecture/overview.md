@@ -23,13 +23,10 @@ git/
 ssh/
   config                              → ~/.ssh/config           (macOS)
 agents/
-  verify.py                           → ~/.local/bin/agents   (macOS)
   AGENTS.md                           → ~/.claude/CLAUDE.md     (macOS)
                                       → ~/.codex/AGENTS.md      (macOS)
 claude/
   settings.json                       → ~/.claude/settings.json (macOS)
-  rules/
-    before-a-pr.md                    → ~/.claude/rules/before-a-pr.md (macOS)
   cloud-setup.sh                      Claude Code cloud setup script, not a dotfile
 codex/
   config.toml                         merged into ~/.codex/config.toml (macOS)
@@ -53,15 +50,11 @@ AGENTS.md                             guidelines for agents working in this repo
 
 **Tracked configuration with local overrides.** Both `.zshrc` and `.gitconfig` load an untracked local file. Secrets, absolute paths, and host-specific keys such as `allowedSignersFile` and Windows `ssh.exe` paths go in `~/.zshrc.local` or `~/.gitconfig.local`. On macOS `install.sh` seeds `allowedSignersFile` there when it is unset, and never changes a value already set. The tracked file stays identical on every machine. `.gitconfig` stores the signing key as a literal public key for the same reason.
 
-**One instructions file for every agent.** `agents/AGENTS.md` is the only copy of the global agent instructions. `install.sh` links it to the global path each agent reads, `~/.claude/CLAUDE.md` for Claude Code and `~/.codex/AGENTS.md` for Codex. Both agents get the same concurrency and pre-PR checks. The Claude rule adds only the specific review instructions for Claude Code.
-
-**Local verification.** The installer links the Python helper directly as `agents` so verification works without an interactive shell or the `dotfiles` command. The agent chooses setup and checks from checkout-specific guidance. The helper looks for plain text in the common Git directory so linked worktrees can share personal notes without changing a contributor's build. It never evaluates commands from those notes or runs on shell startup. A comparison runs an explicit command with inherited streams in two prepared directories. Separate observation files distinguish the intended symptom from setup and command failures.
-
-**Older agent sessions.** Sessions can retain instructions from before an update. The two older command forms use `exec` so those sessions can still run commands with the same process ID, open streams and exit status.
+**One instructions file for every agent.** `agents/AGENTS.md` is the only copy of the global agent instructions. `install.sh` links it to the global path each agent reads, `~/.claude/CLAUDE.md` for Claude Code and `~/.codex/AGENTS.md` for Codex. Each project defines its own verification workflow.
 
 **One issue skill for both agents.** The installer links the same skill directory into both user skill directories so the workflow follows the owner across repos. Two agents may share one GitHub account, so claims identify individual runs.
 
-**Claude Code cloud.** The setup script copies the shared instructions and the pre-PR rule. Manage plugins and skills separately so running setup again preserves the user’s choices.
+**Claude Code cloud.** The setup script copies the shared instructions. Manage plugins and skills separately so running setup again preserves the user’s choices.
 
 **Diagnostics and verification.** `dotfiles doctor` reads the link list from the installer and compares parsed settings using the same ownership boundaries as installation. It runs the shell snapshot with a temporary home and a stub for SSH key loading. It leaves local preferences alone. The verification skill uses a separate temporary directory per run because parallel agents can start within the same second.
 

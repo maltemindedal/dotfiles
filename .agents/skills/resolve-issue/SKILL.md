@@ -22,6 +22,6 @@ Use the project's claim mechanism if it has one. Otherwise, when authorised to p
 
 If publishing is outside the task's permissions, report the candidate and request permission to claim before starting unattended work. A user who explicitly assigns a specific issue for local work can serve as the claim. Keep that work local.
 
-Work in an isolated checkout. Turn the acceptance criteria into checks, reproduce reported bugs, implement the change and run the project's checks. Follow the shared pre-PR instructions. If blocked, record the exact blocker and release your claim when authorised. Avoid changing unrelated labels or assignments.
+Work in an isolated checkout. Turn the acceptance criteria into checks, reproduce reported bugs, implement the change and run the project's checks. If blocked, record the exact blocker and release your claim when authorised. Avoid changing unrelated labels or assignments.
 
 Report the issue number, branch, acceptance criteria met, verification results and remaining uncertainty. When authorised to open a PR, link it to the issue and include the evidence. At handoff, update only a claim you published and only when authorised. Otherwise report any outstanding claim. Leave merging and closing to separate instructions.

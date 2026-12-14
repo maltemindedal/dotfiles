@@ -26,7 +26,6 @@ Before running the manual commands, move existing files, directories and links a
 ```sh
 mkdir -p ~/.local/bin ~/.agents/skills ~/.claude/skills
 ln -sf "$PWD/dotfiles" ~/.local/bin/dotfiles
-ln -sf "$PWD/agents/verify.py" ~/.local/bin/agents
 ln -sfn "$PWD/.agents/skills/resolve-issue" ~/.agents/skills/resolve-issue
 ln -sfn "$PWD/.agents/skills/resolve-issue" ~/.claude/skills/resolve-issue
 ln -sf "$PWD/shell/.zshrc" ~/.zshrc
@@ -38,8 +37,6 @@ mkdir -p ~/.claude ~/.codex
 ln -sf "$PWD/claude/settings.json" ~/.claude/settings.json
 ln -sf "$PWD/agents/AGENTS.md" ~/.claude/CLAUDE.md
 ln -sf "$PWD/agents/AGENTS.md" ~/.codex/AGENTS.md
-mkdir -p ~/.claude/rules
-ln -sf "$PWD/claude/rules/before-a-pr.md" ~/.claude/rules/before-a-pr.md
 [ -d ~/.ssh ] || mkdir -m 700 ~/.ssh
 chmod go-w "$PWD/ssh/config"
 ln -sf "$PWD/ssh/config" ~/.ssh/config
