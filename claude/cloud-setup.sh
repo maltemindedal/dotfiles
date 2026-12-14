@@ -56,7 +56,6 @@ install_zsh
 disable_attribution
 
 write_file CLAUDE.md <<'EOF'
-When available, start code work with `superpowers:using-superpowers` and finish with `superpowers:verification-before-completion`.
 Use the repo's own verification entry point. Report failures and skips.
 
 - Inspect the working tree, index and worktrees first. Isolate concurrent tasks in separate worktrees or clones. Never stash, discard or overwrite others' work. Coordinate overlapping edits.
