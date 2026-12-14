@@ -73,5 +73,48 @@ else
   fail "verify.sh: records commit, branch and working tree state"
 fi
 
+# Use the real gate with two skipped cases, without nesting this test suite.
+fixture="$TMP/fixture"
+mkdir -p "$fixture/tests" "$fixture/shell" "$fixture/git"
+git init -q "$fixture"
+cp "$verify" "$fixture/verify.sh"
+cp "$REPO/tests/check.sh" "$fixture/tests/"
+touch "$fixture/shell/.zshrc" "$fixture/shell/.zprofile" "$fixture/git/.gitconfig" \
+  "$fixture/git/.gitconfig.windows" "$fixture/tests/lint.sh"
+printf '%s\n' 'echo "skip missing jq"' 'echo "ok   optional: skipped, missing tool"' > "$fixture/tests/example_test.sh"
+fixture_verify() {
+  env -i HOME="$TMP" PATH="$TMP/bin:/usr/bin:/bin" DOTFILES_VERIFY_ARTIFACTS="$TMP/art-$1" \
+    bash "$fixture/verify.sh" "$1" > "$TMP/$1.out" 2>&1
+}
+if fixture_verify gate && grep -q '^RESULT: PASS with SKIP (gate)' "$TMP/gate.out" &&
+  grep -q 'missing jq' "$TMP/gate.out" && grep -q 'optional: missing tool' "$TMP/gate.out"; then
+  pass "verify.sh: reports each skipped case in a successful gate"
+else
+  fail "verify.sh: reports each skipped case in a successful gate"
+fi
+echo 'exit 1' > "$fixture/tests/bad_test.sh"
+if fixture_verify gate || ! grep -qx 'RESULT: FAIL (gate)' "$TMP/gate.out"; then
+  fail "verify.sh: a failing suite takes precedence over skips"
+else
+  pass "verify.sh: a failing suite takes precedence over skips"
+fi
+
+printf '%s\n' '#!/bin/sh' 'echo 0' 'exit 42' > "$TMP/bin/pwsh"
+chmod +x "$TMP/bin/pwsh"
+if fixture_verify pwsh || ! grep -qx 42 "$TMP/art-pwsh/pwsh.exit" ||
+  ! grep -qx 'RESULT: FAIL (pwsh)' "$TMP/pwsh.out"; then
+  fail "verify.sh: rejects a failed PowerShell process even if it printed zero"
+else
+  pass "verify.sh: rejects a failed PowerShell process even if it printed zero"
+fi
+printf '%s\n' '#!/bin/sh' 'echo 1' > "$TMP/bin/pwsh"
+if fixture_verify pwsh; then fail "verify.sh: ignores parse errors"; else pass "verify.sh: rejects parse errors"; fi
+printf '%s\n' '#!/bin/sh' 'echo 0' > "$TMP/bin/pwsh"
+if fixture_verify pwsh && grep -qx 'RESULT: PASS (pwsh)' "$TMP/pwsh.out"; then
+  pass "verify.sh: accepts a successful parse"
+else
+  fail "verify.sh: accepts a successful parse"
+fi
+
 echo
 if [ "$fails" -eq 0 ]; then echo "all verify.sh tests passed"; else echo "$fails verify.sh test(s) failed"; exit 1; fi

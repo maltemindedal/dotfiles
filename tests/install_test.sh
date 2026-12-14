@@ -51,8 +51,6 @@ run_install() {
 }
 
 links_ok() { # links_ok <home>: every target is a symlink into the repo
-  [ "$(readlink "$1/.local/bin/agents")" = "$REPO/agents/verify.py" ] &&
-  [ -x "$1/.local/bin/agents" ] &&
   [ "$(readlink "$1/.local/bin/dotfiles")" = "$REPO/dotfiles" ] &&
     [ "$(readlink "$1/.agents/skills/resolve-issue")" = "$REPO/.agents/skills/resolve-issue" ] &&
     [ "$(readlink "$1/.claude/skills/resolve-issue")" = "$REPO/.agents/skills/resolve-issue" ] &&
@@ -64,7 +62,6 @@ links_ok() { # links_ok <home>: every target is a symlink into the repo
     [ "$(readlink "$1/.claude/settings.json")" = "$REPO/claude/settings.json" ] &&
     [ "$(readlink "$1/.claude/CLAUDE.md")" = "$REPO/agents/AGENTS.md" ] &&
     [ "$(readlink "$1/.codex/AGENTS.md")" = "$REPO/agents/AGENTS.md" ] &&
-    [ "$(readlink "$1/.claude/rules/before-a-pr.md")" = "$REPO/claude/rules/before-a-pr.md" ] &&
     [ "$(readlink "$1/.ssh/config")" = "$REPO/ssh/config" ]
 }
 count() { grep -c "$1" "$2" || true; }
@@ -87,13 +84,13 @@ NO_KEY='No signing key at ~/.ssh/id_ed25519_git, so git cannot sign commits. Res
 # --- Fresh install ---
 H=$(new_home fresh)
 check "fresh: exits 0" run_install "$H"
-check "fresh: links all fourteen targets into the repo" links_ok "$H"
+check "fresh: links all twelve targets into the repo" links_ok "$H"
 check "fresh: clones zsh-autosuggestions" \
   grep -qx "git clone --depth 1 https://github.com/zsh-users/zsh-autosuggestions $H/.zsh/plugins/zsh-autosuggestions" "$H.log"
 check "fresh: clones zsh-syntax-highlighting" \
   grep -qx "git clone --depth 1 https://github.com/zsh-users/zsh-syntax-highlighting $H/.zsh/plugins/zsh-syntax-highlighting" "$H.log"
 check "fresh: does not run brew" [ "$(count '^brew' "$H.log")" -eq 0 ]
-check "fresh: prints one line per link" [ "$(count ' -> ' "$H.out")" -eq 14 ]
+check "fresh: prints one line per link" [ "$(count ' -> ' "$H.out")" -eq 12 ]
 check "fresh: on stderr, only the missing signing key notice" [ "$(cat "$H.err")" = "$NO_KEY" ]
 check "fresh: creates ~/.ssh readable only by its owner" test "$(ls -ld "$H/.ssh" | cut -c1-10)" = drwx------
 check "fresh: writes allowed_signers with the signer from git/.gitconfig" [ "$(cat "$H/.ssh/allowed_signers")" = "$SIGNER" ]
@@ -270,7 +267,7 @@ x = 1' "$H/.codex/config.toml"
 # Without jq, an existing Cursor CLI config is left alone with a warning. The PATH
 # holds only the commands install.sh needs, and no jq.
 mkdir "$TMP/stubs-nojq"
-for c in sh dirname basename date mkdir mv ln cp cmp awk rm chmod grep tail; do ln -s "$(command -v "$c")" "$TMP/stubs-nojq/$c"; done
+for c in sh dirname basename date mkdir mv ln cp cmp awk rm chmod grep tail mktemp; do ln -s "$(command -v "$c")" "$TMP/stubs-nojq/$c"; done
 cp "$TMP/stubs/git" "$TMP/stubs-nojq/git"
 H=$(new_home nojq)
 mkdir -p "$H/.cursor"
@@ -297,6 +294,8 @@ mkdir -p "$H/.config" "$H/.claude/skills/resolve-issue" "$H/.local/bin" "$H/.age
 echo personal > "$H/.claude/skills/resolve-issue/SKILL.md"
 echo original > "$H/.local/bin/dotfiles"
 echo previous > "$H/.local/bin/agents"
+mkdir -p "$H/.claude/rules"
+echo personal > "$H/.claude/rules/before-a-pr.md"
 echo saved > "$H/.agents/skills/resolve-issue"
 echo 'my zshrc' > "$H/.zshrc"
 echo 'my zprofile' > "$H/.zprofile"
@@ -305,7 +304,7 @@ mkdir "$H/.gitignore_global"
 echo 'my file' > "$H/.gitignore_global/inside"
 echo '{"theme": "dark"}' > "$H/.claude/settings.json"
 check "existing: exits 0" run_install "$H"
-check "existing: links all fourteen targets into the repo" links_ok "$H"
+check "existing: links all twelve targets into the repo" links_ok "$H"
 check "existing: keeps the old ~/.zshrc as a backup" grep -qsx 'my zshrc' "$H"/.zshrc.*.bak
 check "existing: keeps the old ~/.zprofile as a backup" grep -qsx 'my zprofile' "$H"/.zprofile.*.bak
 check "existing: keeps the old ~/.gitconfig as a backup" grep -qsx 'my gitconfig' "$H"/.gitconfig.*.bak
@@ -313,12 +312,38 @@ check "existing: moves a directory out of the way intact" test -f "$H"/.gitignor
 check "existing: keeps the old ~/.claude/settings.json as a backup" \
   grep -qsx '{"theme": "dark"}' "$H"/.claude/settings.json.*.bak
 check "existing: preserves the old command" grep -qsx original "$H"/.local/bin/dotfiles.*.bak
-check "existing: preserves the old agents command" grep -qsx previous "$H"/.local/bin/agents.*.bak
+check "existing: leaves an unrelated agents command in place" grep -qsx previous "$H/.local/bin/agents"
+check "existing: leaves personal Claude rules in place" grep -qsx personal "$H/.claude/rules/before-a-pr.md"
 check "existing: preserves the Codex skill" grep -qsx saved "$H"/.agents/skills/resolve-issue.*.bak
 check "existing: preserves the Claude skill" grep -qsx personal "$H"/.claude/skills/resolve-issue.*.bak/SKILL.md
-check "existing: reports each backup" [ "$(count 'backed up' "$H.out")" -eq 9 ]
+check "existing: reports each backup" [ "$(count 'backed up' "$H.out")" -eq 8 ]
 check "existing: rerun makes no further backups" run_install "$H"
 check "existing: rerun reports no backups" [ "$(count 'backed up' "$H.out")" -eq 0 ]
+
+# A second backup within the same second must leave every earlier file intact.
+H=$(new_home collision)
+mkdir -p "$H/.codex" "$H/.cursor" "$TMP/fixed-clock"
+printf '%s\n' '#!/bin/sh' 'echo 20260101010101' > "$TMP/fixed-clock/date"
+chmod +x "$TMP/fixed-clock/date"
+echo original > "$H/.zshrc"
+echo earlier > "$H/.zshrc.20260101010101.bak"
+ln -s absent "$H/.zshrc.20260101010101.1.bak"
+echo 'model = "local"' > "$H/.codex/config.toml"
+echo previous > "$H/.codex/config.toml.20260101010101.bak"
+echo reserved > "$H/.codex/config.toml.20260101010101.new"
+ln -s absent "$H/.cursor/cli-config.json"
+mkdir "$H/.cursor/cli-config.json.20260101010101.bak"
+BIN="$TMP/fixed-clock:$TMP/stubs"
+check "collision: install succeeds" run_install "$H"
+BIN="$TMP/stubs"
+check "collision: leaves earlier backup intact" files_are earlier "$H/.zshrc.20260101010101.bak"
+check "collision: preserves dangling link" test -L "$H/.zshrc.20260101010101.1.bak"
+check "collision: saves current file" files_are original "$H/.zshrc.20260101010101.2.bak"
+check "collision: preserves original config backup" files_are previous "$H/.codex/config.toml.20260101010101.bak"
+check "collision: saves pre-merge config" files_are 'model = "local"' "$H/.codex/config.toml.20260101010101.1.bak"
+check "collision: preserves existing temporary path" files_are reserved "$H/.codex/config.toml.20260101010101.new"
+check "collision: leaves existing directory empty" empty_dir "$H/.cursor/cli-config.json.20260101010101.bak"
+check "collision: backs up config symlink beside directory" test -L "$H/.cursor/cli-config.json.20260101010101.1.bak"
 
 # --- A relative invocation ignores CDPATH ---
 # With CDPATH exported, `cd dotfiles` can land in another directory of the same name

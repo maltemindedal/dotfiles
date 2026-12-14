@@ -70,16 +70,23 @@ else
   pass "non-interactive source: defines no aliases"
 fi
 
-FUNCS=$(env -i zsh -fc "source $TMP/snapshot; print -l \${(k)functions}")
-if [ -n "$FUNCS" ]; then pass "snapshot: copies functions"; else fail "snapshot: copies functions (did /opt/homebrew move?)"; fi
-for f in $FUNCS; do
-  err=$(env -i HOME="$H" PATH=/usr/bin:/bin zsh -fc "source $TMP/snapshot; $f --version" 2>&1 >/dev/null) || true
-  case $err in
-    *FUNCNEST*|*compdef*|*"command not found: _"*)
-      fail "snapshot: $f works on its own (no helper functions, no compdef, unset itself first): $(printf '%s\n' "$err" | head -1)" ;;
-    *) pass "snapshot: $f works on its own" ;;
-  esac
-done
+# Require nvm itself and exercise every copied function independently.
+env -i HOME="$H" PATH=/usr/bin:/bin zsh -fc '
+  source "$1" && print -l -- ${(k)functions}
+' zsh "$TMP/snapshot" > "$TMP/functions"
+if ! grep -qx nvm "$TMP/functions"; then fail "snapshot: missing nvm"; fi
+printf '%s\n' 'nvm --version' > "$TMP/expected"
+while IFS= read -r f; do
+  if env -i HOME="$H" PATH=/usr/bin:/bin zsh -fc '
+    source "$1" && "$2" --version
+  ' zsh "$TMP/snapshot" "$f" > "$TMP/out" 2> "$TMP/stderr" &&
+    [ ! -s "$TMP/stderr" ] && { [ "$f" != nvm ] || cmp -s "$TMP/expected" "$TMP/out"; }; then
+    pass "snapshot: copied $f works on its own and forwards --version"
+  else
+    fail "snapshot: $f --version failed or returned unexpected output"
+    head -n 3 "$TMP/out" "$TMP/stderr"
+  fi
+done < "$TMP/functions"
 
 echo
 if [ "$fails" -eq 0 ]; then echo "all snapshot tests passed"; else echo "$fails snapshot test(s) failed"; exit 1; fi

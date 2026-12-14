@@ -49,6 +49,12 @@ gate() {
   run gate sh tests/check.sh || FAILED=1
   expect "tests/check.sh exits 0" "$ART/gate.exit" "^0$"
   expect "tests/check.sh says all checks passed" "$ART/gate.stdout" "^all checks passed$"
+  local skips
+  skips=$(sed -n 's/^[[:space:]]*skip /  SKIP /p' "$ART/gate.stdout")
+  if [ -n "$skips" ]; then
+    printf '%s\n' "$skips"
+    SKIPPED=1
+  fi
   if grep -q "^FAIL" "$ART/gate.stdout"; then echo "  FAIL a check printed FAIL"; FAILED=1; fi
 }
 
@@ -71,6 +77,7 @@ install() {
 pwsh_check() {
   command -v pwsh >/dev/null || { skip "pwsh: PowerShell not installed; shell/Microsoft.PowerShell_profile.ps1 is not parsed (AGENTS.md has the Docker command)" pwsh; return; }
   run pwsh pwsh -NoProfile -Command '$t=$null;$e=$null;[void][System.Management.Automation.Language.Parser]::ParseFile("shell/Microsoft.PowerShell_profile.ps1",[ref]$t,[ref]$e);$e.Count'
+  expect "PowerShell exits 0" "$ART/pwsh.exit" "^0$"
   expect "PowerShell profile parses with 0 errors" "$ART/pwsh.stdout" "^0$"
 }
 

@@ -49,6 +49,11 @@ sed '1a\
   "host": "private-value",
 ' "$root/cursor/cli-config.json" > "$HOME/.cursor/cli-config.json"
 doctor="$HOME/.local/bin/dotfiles"
+for mode in test heavy; do
+  if "$doctor" "$mode" -- touch "$TMP/ran" 2> "$TMP/usage"; then exit 1; fi
+  grep -qx 'usage: dotfiles doctor' "$TMP/usage"
+  test ! -e "$TMP/ran"
+done
 if "$doctor" doctor > "$TMP/out"; then
   echo "ok   healthy installation, including unrelated app state"
 elif [ "$(grep '^WARN' "$TMP/out")" = "WARN Codex unchecked (requires Python 3.11+ or tomli)" ]; then

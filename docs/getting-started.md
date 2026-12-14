@@ -21,12 +21,11 @@ You can clone the repository anywhere. The rest of this tutorial uses `$PWD`, so
 
 ## 2. Link the shell, Git and agent config
 
-Before running the manual commands, move existing files, directories and links at the destinations aside. Skip links that already point at the right target. The installer backs up existing files and directories automatically.
+Before running the manual commands, move existing files, directories and links at the destinations aside. Skip links that already point at the right target. The installer backs up existing files and directories automatically. If a backup with the same timestamp exists, the installer tries `.1.bak`, `.2.bak` and so on. This also applies to merged settings.
 
 ```sh
 mkdir -p ~/.local/bin ~/.agents/skills ~/.claude/skills
 ln -sf "$PWD/dotfiles" ~/.local/bin/dotfiles
-ln -sf "$PWD/agents/verify.py" ~/.local/bin/agents
 ln -sfn "$PWD/.agents/skills/resolve-issue" ~/.agents/skills/resolve-issue
 ln -sfn "$PWD/.agents/skills/resolve-issue" ~/.claude/skills/resolve-issue
 ln -sf "$PWD/shell/.zshrc" ~/.zshrc
@@ -38,8 +37,6 @@ mkdir -p ~/.claude ~/.codex
 ln -sf "$PWD/claude/settings.json" ~/.claude/settings.json
 ln -sf "$PWD/agents/AGENTS.md" ~/.claude/CLAUDE.md
 ln -sf "$PWD/agents/AGENTS.md" ~/.codex/AGENTS.md
-mkdir -p ~/.claude/rules
-ln -sf "$PWD/claude/rules/before-a-pr.md" ~/.claude/rules/before-a-pr.md
 [ -d ~/.ssh ] || mkdir -m 700 ~/.ssh
 chmod go-w "$PWD/ssh/config"
 ln -sf "$PWD/ssh/config" ~/.ssh/config
