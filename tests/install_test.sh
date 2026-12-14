@@ -267,7 +267,7 @@ x = 1' "$H/.codex/config.toml"
 # Without jq, an existing Cursor CLI config is left alone with a warning. The PATH
 # holds only the commands install.sh needs, and no jq.
 mkdir "$TMP/stubs-nojq"
-for c in sh dirname basename date mkdir mv ln cp cmp awk rm chmod grep tail; do ln -s "$(command -v "$c")" "$TMP/stubs-nojq/$c"; done
+for c in sh dirname basename date mkdir mv ln cp cmp awk rm chmod grep tail mktemp; do ln -s "$(command -v "$c")" "$TMP/stubs-nojq/$c"; done
 cp "$TMP/stubs/git" "$TMP/stubs-nojq/git"
 H=$(new_home nojq)
 mkdir -p "$H/.cursor"
@@ -319,6 +319,31 @@ check "existing: preserves the Claude skill" grep -qsx personal "$H"/.claude/ski
 check "existing: reports each backup" [ "$(count 'backed up' "$H.out")" -eq 8 ]
 check "existing: rerun makes no further backups" run_install "$H"
 check "existing: rerun reports no backups" [ "$(count 'backed up' "$H.out")" -eq 0 ]
+
+# A second backup within the same second must leave every earlier file intact.
+H=$(new_home collision)
+mkdir -p "$H/.codex" "$H/.cursor" "$TMP/fixed-clock"
+printf '%s\n' '#!/bin/sh' 'echo 20260101010101' > "$TMP/fixed-clock/date"
+chmod +x "$TMP/fixed-clock/date"
+echo original > "$H/.zshrc"
+echo earlier > "$H/.zshrc.20260101010101.bak"
+ln -s absent "$H/.zshrc.20260101010101.1.bak"
+echo 'model = "local"' > "$H/.codex/config.toml"
+echo previous > "$H/.codex/config.toml.20260101010101.bak"
+echo reserved > "$H/.codex/config.toml.20260101010101.new"
+ln -s absent "$H/.cursor/cli-config.json"
+mkdir "$H/.cursor/cli-config.json.20260101010101.bak"
+BIN="$TMP/fixed-clock:$TMP/stubs"
+check "collision: install succeeds" run_install "$H"
+BIN="$TMP/stubs"
+check "collision: leaves earlier backup intact" files_are earlier "$H/.zshrc.20260101010101.bak"
+check "collision: preserves dangling link" test -L "$H/.zshrc.20260101010101.1.bak"
+check "collision: saves current file" files_are original "$H/.zshrc.20260101010101.2.bak"
+check "collision: preserves original config backup" files_are previous "$H/.codex/config.toml.20260101010101.bak"
+check "collision: saves pre-merge config" files_are 'model = "local"' "$H/.codex/config.toml.20260101010101.1.bak"
+check "collision: preserves existing temporary path" files_are reserved "$H/.codex/config.toml.20260101010101.new"
+check "collision: leaves existing directory empty" empty_dir "$H/.cursor/cli-config.json.20260101010101.bak"
+check "collision: backs up config symlink beside directory" test -L "$H/.cursor/cli-config.json.20260101010101.1.bak"
 
 # --- A relative invocation ignores CDPATH ---
 # With CDPATH exported, `cd dotfiles` can land in another directory of the same name

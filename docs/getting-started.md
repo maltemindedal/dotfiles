@@ -21,7 +21,7 @@ You can clone the repository anywhere. The rest of this tutorial uses `$PWD`, so
 
 ## 2. Link the shell, Git and agent config
 
-Before running the manual commands, move existing files, directories and links at the destinations aside. Skip links that already point at the right target. The installer backs up existing files and directories automatically.
+Before running the manual commands, move existing files, directories and links at the destinations aside. Skip links that already point at the right target. The installer backs up existing files and directories automatically. If a backup with the same timestamp exists, the installer tries `.1.bak`, `.2.bak` and so on. This also applies to merged settings.
 
 ```sh
 mkdir -p ~/.local/bin ~/.agents/skills ~/.claude/skills

@@ -21,13 +21,24 @@ esac
 REPO="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
 STAMP="$(date +%Y%m%d%H%M%S)"
 
+backup() {
+  # Two changes in one second can share a timestamp. A dangling link also occupies a name.
+  destination="$1.$STAMP.bak"
+  suffix=0
+  while [ -e "$destination" ] || [ -L "$destination" ]; do
+    suffix=$((suffix + 1))
+    destination="$1.$STAMP.$suffix.bak"
+  done
+  mv "$1" "$destination"
+  echo "backed up $1 to $destination"
+}
+
 link() {
   # link <source-in-repo> <target-in-home>
   mkdir -p "$(dirname "$2")"
   if [ -e "$2" ] && [ ! -L "$2" ]; then
     # ln -sfn would delete a file here, or create the link inside a directory.
-    mv "$2" "$2.$STAMP.bak"
-    echo "backed up $2 to $2.$STAMP.bak"
+    backup "$2"
   fi
   ln -sfn "$REPO/$1" "$2"
   printf '%-45s -> %s\n' "$2" "$1"
@@ -146,8 +157,7 @@ merge() {
   mkdir -p "$(dirname "$3")"
   if [ ! -f "$3" ] || [ -L "$3" ]; then
     if [ -e "$3" ] || [ -L "$3" ]; then
-      mv "$3" "$3.$STAMP.bak"
-      echo "backed up $3 to $3.$STAMP.bak"
+      backup "$3"
     fi
     (umask 077 && cp "$REPO/$2" "$3")
     printf '%-45s <- %s (copied)\n' "$3" "$2"
@@ -158,20 +168,20 @@ merge() {
     return
   fi
   # Copy first so the result keeps the live file's mode; Codex writes its config 0600.
-  cp -p "$3" "$3.$STAMP.new"
-  if ! "merge_$1" "$REPO/$2" "$3" > "$3.$STAMP.new"; then
-    rm -f "$3.$STAMP.new"
+  merged=$(mktemp "$3.XXXXXXXX")
+  cp -p "$3" "$merged"
+  if ! "merge_$1" "$REPO/$2" "$3" > "$merged"; then
+    rm -f "$merged"
     echo "could not merge $2 into $3; left it unchanged." >&2
     return
   fi
-  if cmp -s "$3.$STAMP.new" "$3"; then
-    rm -f "$3.$STAMP.new"
+  if cmp -s "$merged" "$3"; then
+    rm -f "$merged"
     printf '%-45s <- %s (up to date)\n' "$3" "$2"
     return
   fi
-  mv "$3" "$3.$STAMP.bak"
-  echo "backed up $3 to $3.$STAMP.bak"
-  mv "$3.$STAMP.new" "$3"
+  backup "$3"
+  mv "$merged" "$3"
   printf '%-45s <- %s (merged)\n' "$3" "$2"
 }
 
