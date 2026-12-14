@@ -26,6 +26,7 @@ Before running the manual commands, move existing files, directories and links a
 ```sh
 mkdir -p ~/.local/bin ~/.agents/skills ~/.claude/skills
 ln -sf "$PWD/dotfiles" ~/.local/bin/dotfiles
+ln -sf "$PWD/agents/verify.py" ~/.local/bin/agents
 ln -sfn "$PWD/.agents/skills/resolve-issue" ~/.agents/skills/resolve-issue
 ln -sfn "$PWD/.agents/skills/resolve-issue" ~/.claude/skills/resolve-issue
 ln -sf "$PWD/shell/.zshrc" ~/.zshrc

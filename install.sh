@@ -34,6 +34,7 @@ link() {
 }
 
 link dotfiles                "$HOME/.local/bin/dotfiles"
+link agents/verify.py        "$HOME/.local/bin/agents"
 link .agents/skills/resolve-issue "$HOME/.agents/skills/resolve-issue"
 link .agents/skills/resolve-issue "$HOME/.claude/skills/resolve-issue"
 link shell/.zshrc           "$HOME/.zshrc"
