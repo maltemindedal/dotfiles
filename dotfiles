@@ -174,12 +174,8 @@ def exec_command(args):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["verify"]:
-        import runpy
-        verify = runpy.run_path(str(ROOT / "agents/verify.py"))
-        sys.exit(verify["main"](sys.argv[2:]))
     if sys.argv[1:2] in (["test"], ["heavy"]):
         sys.exit(exec_command(sys.argv[2:]))
     if sys.argv[1:] != ["doctor"]:
-        sys.exit("usage: dotfiles doctor | verify --help | {test,heavy} [--timeout SECONDS] -- COMMAND ...")
+        sys.exit("usage: dotfiles doctor | {test,heavy} [--timeout SECONDS] -- COMMAND ...")
     sys.exit(doctor())

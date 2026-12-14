@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Personal verification helpers. Run from the checkout being verified."""
 import argparse
 import hashlib
@@ -229,8 +230,10 @@ def compare(mode, base, head, command):
 
 
 def main(argv):
-    parser = argparse.ArgumentParser(prog="dotfiles verify")
-    sub = parser.add_subparsers(dest="action", required=True)
+    parser = argparse.ArgumentParser(prog="agents")
+    commands = parser.add_subparsers(required=True)
+    verify = commands.add_parser("verify", help="plan and verify project changes")
+    sub = verify.add_subparsers(dest="action", required=True)
     sub.add_parser("plan").add_argument("ref", nargs="?", default="origin/main")
     sub.add_parser("cache").add_argument("logs", nargs="+", type=Path)
     for action in ("setup", "prove", "bench"):
@@ -255,10 +258,10 @@ def main(argv):
                 command = command[1:]
             if args.action == "setup" and args.preset:
                 if command:
-                    parser.error("choose either a preset or a command")
+                    verify.error("choose either a preset or a command")
                 return setup(root, None, args.preset)
             if not command or not command[0]:
-                parser.error("provide a command after --")
+                verify.error("provide a command after --")
             if args.action == "setup":
                 return setup(root, command, None)
             compare(args.action, checkout(args.base), root, command)
@@ -267,4 +270,8 @@ def main(argv):
             return 2
         return error.returncode if error.returncode > 0 else 128 - error.returncode
     except (OSError, ValueError) as error:
-        parser.error(str(error))
+        verify.error(str(error))
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

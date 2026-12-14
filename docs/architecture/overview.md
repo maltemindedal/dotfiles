@@ -23,7 +23,7 @@ git/
 ssh/
   config                              → ~/.ssh/config           (macOS)
 agents/
-  verify.py                           Worktree verification commands loaded by dotfiles
+  verify.py                           → ~/.local/bin/agents   (macOS)
   AGENTS.md                           → ~/.claude/CLAUDE.md     (macOS)
                                       → ~/.codex/AGENTS.md      (macOS)
 claude/
@@ -55,7 +55,7 @@ AGENTS.md                             guidelines for agents working in this repo
 
 **One instructions file for every agent.** `agents/AGENTS.md` is the only copy of the global agent instructions. `install.sh` links it to the global path each agent reads, `~/.claude/CLAUDE.md` for Claude Code and `~/.codex/AGENTS.md` for Codex. Both agents get the same concurrency and pre-PR checks. The Claude rule adds only the specific review instructions for Claude Code.
 
-**Local verification.** The agent chooses setup and checks from checkout-specific guidance. The helper looks for plain text in the common Git directory so linked worktrees can share personal notes without changing a contributor's build. It never evaluates commands from those notes or runs on shell startup. A comparison runs an explicit command with inherited streams in two prepared directories. Separate observation files distinguish the intended symptom from setup and command failures.
+**Local verification.** The installer links the Python helper directly as `agents` so verification works without an interactive shell or the `dotfiles` command. The agent chooses setup and checks from checkout-specific guidance. The helper looks for plain text in the common Git directory so linked worktrees can share personal notes without changing a contributor's build. It never evaluates commands from those notes or runs on shell startup. A comparison runs an explicit command with inherited streams in two prepared directories. Separate observation files distinguish the intended symptom from setup and command failures.
 
 **Older agent sessions.** Sessions can retain instructions from before an update. The two older command forms use `exec` so those sessions can still run commands with the same process ID, open streams and exit status.
 

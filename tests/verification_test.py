@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 
-CLI = Path(__file__).resolve().parents[1] / "dotfiles"
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class Verification(unittest.TestCase):
@@ -14,6 +14,8 @@ class Verification(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
+        self.agents = self.root / "agents"
+        self.agents.symlink_to(ROOT / "agents/verify.py")
         self.head = self.root / "head"
         self.base = self.root / "base"
         self.head.mkdir()
@@ -36,10 +38,20 @@ class Verification(unittest.TestCase):
                  "commit", "-qm", "example")
 
     def cli(self, *args, status=0):
-        proc = subprocess.run([CLI, "verify", *args], cwd=self.head, env=self.env,
+        proc = subprocess.run([self.agents, "verify", *args], cwd=self.head, env=self.env,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.assertEqual(proc.returncode, status, (proc.stdout, proc.stderr))
         return proc
+
+    def test_command_names(self):
+        help_text = self.cli("--help").stdout
+        self.assertIn(b"usage: agents verify", help_text)
+        for action in (b"plan", b"setup", b"cache", b"prove", b"bench"):
+            self.assertIn(action, help_text)
+        for command in ([ROOT / "dotfiles", "verify", "--help"], [self.agents, "plan", "HEAD"]):
+            result = subprocess.run(command, cwd=self.head, env=self.env, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"usage:", result.stderr)
 
     def test_change_plan_is_advisory_and_includes_each_layer(self):
         self.commit()
@@ -59,14 +71,14 @@ class Verification(unittest.TestCase):
         self.assertEqual((p.stdout, p.stderr), (b"out", b"err"))
 
     def test_setup_lock_is_held_by_launcher(self):
-        cmd = [CLI, "verify", "setup", "--", sys.executable, "-c",
+        cmd = [self.agents, "verify", "setup", "--", sys.executable, "-c",
                "import os; os.closerange(3,128); print('ready', flush=True); input()"]
         with subprocess.Popen(cmd, cwd=self.head, env=self.env, stdout=subprocess.PIPE,
                               stdin=subprocess.PIPE) as child:
             try:
                 self.assertEqual(child.stdout.readline(), b"ready\n")
                 self.cli("setup", "--", "true", status=2)
-                subprocess.run([CLI, "verify", "setup", "--", "true"],
+                subprocess.run([self.agents, "verify", "setup", "--", "true"],
                                cwd=self.base, env=self.env, check=True)
             finally:
                 child.communicate(b"go\n", timeout=10)
