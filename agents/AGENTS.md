@@ -36,6 +36,13 @@ Inspect the working tree, staged changes and existing worktrees before editing. 
 - Install dependencies when missing, stale or required by the project. Avoid routine clean builds and cache purges. If a cache fails, diagnose it and narrow the repair to the affected entry or checkout.
 - Reuse a verified local build for compatible checks while its inputs are unchanged. Stop services you started when finished and retain the evidence the project requires.
 
+## Parallel builds
+
+- Keep reading, editing, small checks and reviews in parallel. Start a read-only review with the diff and tracked sources. Install dependencies only when a check needs them.
+- On a local Mac with the runner available, use `dotfiles test -- COMMAND ...` for substantial test runs. Use `dotfiles heavy -- COMMAND ...` for large builds, costly installs and full browser or database suites. Wrap the outer foreground command once. Keep servers outside the queue. Run normally in CI or without the runner.
+- Let participating projects read the optional `AGENT_TEST_WORKERS` hint. Preserve explicit settings, lower limits, concurrency tests and required checks. A queue timeout (75) means the command did not start. Check the diagnostic before retrying.
+- Check ports, database names, container names and output paths before starting services. Isolate each run or queue conflicting commands. Batch related edits and report the first useful failure with its log path.
+
 ## Before opening a pull request
 
 For a behaviour change, do both checks below and report what each found in the PR body. Skip them for changes confined to documentation, comments or configuration text that leave behaviour unchanged.

@@ -16,9 +16,12 @@ if [ "${PROBE:-0}" = 1 ]; then
   n=0
   while [ ! -f tests/started ]; do
     n=$((n + 1))
-    [ "$n" -lt 5 ] || { echo 'next suite never started' >&2; exit 1; }
-    sleep 1
+    [ "$n" -lt 50 ] || { echo 'next suite never started' >&2; exit 1; }
+    sleep 0.1
   done
+elif [ "${PROBE:-0}" = serial ]; then
+  sleep 0.2
+  [ ! -f tests/started ] || exit 1
 fi
 echo 'ok   hidden passing case'
 CASE
@@ -28,10 +31,15 @@ check() {
   if "$@"; then printf 'ok   %s\n' "$*"; else printf 'FAIL %s\n' "$*"; fails=$((fails + 1)); fi
 }
 run_gate() {
+  rm -f "$TMP/repo/tests/started"
   # A different working directory also checks the runner's root resolution.
   (cd "$TMP" && env PATH="$TMP/bin:/usr/bin:/bin" DOTFILES_TEST_JOBS="$1" PROBE="$2" \
     sh "$TMP/repo/tests/check.sh") > "$TMP/out" 2>&1
 }
+CI='' AGENT_TEST_WORKERS=1 check run_gate "" serial
+CI='' AGENT_TEST_WORKERS=1 check run_gate 2 1
+CI=true AGENT_TEST_WORKERS=1 check run_gate "" 1
+CI='' AGENT_TEST_WORKERS=invalid check run_gate "" 1
 check run_gate 4 1
 cp "$TMP/out" "$TMP/parallel"
 check run_gate 1 0

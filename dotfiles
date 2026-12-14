@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare the active macOS configuration with this checkout without repairing it."""
+"""Check macOS configuration or coordinate local tests and builds."""
 import json
 import re
 import subprocess
@@ -145,6 +145,9 @@ def doctor():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["test"], ["heavy"]):
+        import runpy
+        runpy.run_path(str(ROOT / "agents/budget.py"), run_name="__main__")
     if sys.argv[1:] != ["doctor"]:
-        sys.exit("usage: dotfiles doctor")
+        sys.exit("usage: dotfiles doctor | {test,heavy} [--timeout SECONDS] -- COMMAND ...")
     sys.exit(doctor())

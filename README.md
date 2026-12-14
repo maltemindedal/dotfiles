@@ -47,6 +47,23 @@ Ask an agent to use [resolve-issue](.agents/skills/resolve-issue/SKILL.md) to ta
 
 The complete list of aliases, keybindings and options is in the [zsh reference](docs/reference/zsh.md). The [Git reference](docs/reference/git.md) documents the Git settings.
 
+### Sharing a Mac during local checks
+
+Use Python 3.9 or later and the existing `dotfiles` link, or run `./dotfiles` from this checkout.
+
+```sh
+dotfiles test -- sh tests/check.sh
+dotfiles heavy --timeout 1800 -- pnpm build
+```
+
+Wrap the outer foreground command once. Use `heavy` for large builds, costly installs and full browser or database suites. It waits for earlier participants to finish and runs alone. Later tests wait behind it. Keep servers outside the queue. A background process that inherits the ticket can hold the queue open. Give each checkout its own ports, data and build outputs.
+
+In a terminal, use Ctrl-C to interrupt the whole foreground group. Signalling the wrapper alone with terminal input only forwards the signal to its direct child. With piped input the runner forwards cancellation to the command’s process group.
+
+At admission, `test` counts running and queued commands for this user, including itself. With one or two it supplies no new limit. With three to five it suggests `AGENT_TEST_WORKERS=4`, and with six or more it suggests `2`. It keeps smaller positive integer hints. Only projects that read the hint adjust their defaults. Explicit project settings take priority. **Running commands cannot be resized.** Under macOS memory pressure new tests wait their turn. If the pressure reading is unavailable, the job count still works.
+
+The default wait is 900 seconds. Use `--timeout 0` to try once. A queue timeout prints a diagnostic and exits 75 before starting the command. Otherwise the command controls the exit status. Nested calls reuse the outer admission. A non-empty `CI` or another Unix host bypasses coordination. Without the runner, use the normal project command.
+
 ## Documentation
 
 | Document | Contents |
@@ -73,11 +90,11 @@ The complete list of aliases, keybindings and options is in the [zsh reference](
 ├── CONTRIBUTING.md     How to change, check and document the config
 ├── LICENSE             MIT license
 ├── SECURITY.md         How to report a vulnerability
-├── dotfiles            Read-only diagnostic linked to ~/.local/bin/dotfiles
+├── dotfiles            Diagnostics and local job runner linked to ~/.local/bin/dotfiles
 ├── .agents/skills/     resolve-issue links to ~/.agents/skills/resolve-issue and ~/.claude/skills/resolve-issue
 ├── install.sh          macOS installer (symlinks, plugins, optional tools)
 ├── .github/            Issue forms and pull request template
-├── agents/             Global agent instructions, linked for Claude Code and Codex
+├── agents/             Local job runner and shared instructions for Claude Code and Codex
 ├── claude/             Claude Code settings, pre-PR rule and cloud setup script
 ├── codex/              Codex settings, merged into ~/.codex/config.toml
 ├── cursor/             Cursor CLI settings, merged into ~/.cursor/cli-config.json

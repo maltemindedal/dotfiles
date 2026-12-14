@@ -11,6 +11,11 @@ CDPATH='' cd -- "$(dirname -- "$0")/.."
 # Each suite owns its temporary HOME. Bound concurrency and give every check its
 # own log; collect in launch order so diagnostics stay readable and repeatable.
 JOBS=${DOTFILES_TEST_JOBS:-4}
+if [ -z "${CI:-}" ] && [ -z "${DOTFILES_TEST_JOBS:-}" ]; then
+  case ${AGENT_TEST_WORKERS:-} in
+    1|2|3) JOBS=$AGENT_TEST_WORKERS ;;
+  esac
+fi
 case $JOBS in
   [1-9]|1[0-6]) ;;
   *) echo 'DOTFILES_TEST_JOBS must be an integer from 1 to 16' >&2; exit 2 ;;
