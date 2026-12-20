@@ -2,37 +2,34 @@
 
 Coding agents find work by issue label, so every repo carries the same labels. [`github/labels.tsv`](../../github/labels.tsv) lists them, and [`github/sync-labels.sh`](../../github/sync-labels.sh) applies them with the GitHub CLI.
 
-## Requirements
+## Check the labels
 
-[`gh`](https://cli.github.com), logged in (`gh auth login`) as an account with write access to the repos.
-
-## Check that every repo matches
-
-```sh
-sh github/sync-labels.sh --check
-```
-
-It prints `ok` for each repo that matches and `DIFF` with the labels to create or update for each repo that does not, then exits 1 if any repo differs. It changes nothing.
-
-## Sync the labels
+Use Python 3.9+ and [GitHub CLI](https://cli.github.com/manual/gh_api) with `--paginate --slurp` support. Authenticate to github.com with read access for checks. Both commands default to read-only operation.
 
 ```sh
 sh github/sync-labels.sh
+sh github/sync-labels.sh --check OWNER
+sh github/sync-labels.sh --check OWNER/REPO
 ```
 
-With no arguments the script covers every repo you own and every repo you administer in an organisation. It skips archived repos and forks. To cover other repos, name them:
+With no target, the command inspects repositories you own or administer as an organisation member, skipping forks and archives. An owner query stops at the 1,000-repository limit and asks for explicit targets. Exit 0 confirms a match. Exit 1 means drift or an incomplete check. Exit 2 indicates invalid arguments.
+
+## Apply one reviewed change set
+
+Review the reported differences, the tracked policy, the authenticated account and the target. Use label write permission only for the approved repository. Replace the placeholder below. The command rejects an owner, a list or an omitted target for writes.
 
 ```sh
-sh github/sync-labels.sh xmindm                 # every repo of a user or organisation
-sh github/sync-labels.sh maltemindedal/stash    # one repo
+sh github/sync-labels.sh --apply OWNER/REPO
 ```
 
-The script creates missing labels and corrects the colour and description of existing ones. It never deletes or renames a label, so a label only one repo uses, such as `frontend` or a Dependabot ecosystem label, stays. Run it after creating a repo, because GitHub gives a new personal repo only its own default labels. Run [`github/sync-settings.sh`](github-settings.md) then too, for branch protection and branch deletion after merge.
+The command creates missing labels and updates the colour and description of existing labels. It leaves extra labels and existing names alone.
+
+Before writing, the command saves private recovery data in a temporary file and prints its path. Keep it until verification succeeds. It checks the plan again and reads back each change. If a call fails, check the current state before retrying. Compare the record with newer changes before restoring individual values. Never run two writers against the same target.
 
 ## Add or change a label
 
 1. Edit `github/labels.tsv`. Each line is a name, a colour as six lowercase hex digits without `#`, and a description, separated by single tabs.
-2. Run `sh tests/sync_labels_test.sh` to check the file, then `sh github/sync-labels.sh` to apply it.
+2. Run `sh tests/sync_labels_test.sh` to check the file, then preview and apply it to each approved target as above.
 
 To rename a label, rename it on GitHub in each repo first (`gh label edit OLD --name NEW -R OWNER/REPO`), which keeps it on its issues, then change the name in `labels.tsv`. Removing a line from `labels.tsv` leaves the label in place on GitHub. Delete it there by hand if no repo needs it.
 

@@ -28,6 +28,7 @@ There is no CI. `sh tests/check.sh` is the whole gate before every commit and PR
   - The `brew install` list: the identical string in `tests/install_test.sh` and `docs/getting-started.md`, plus the optional-tool lists in `README.md` and `docs/reference/zsh.md`.
   - The `strip-cursor-trailer` hook in `git/.gitconfig`: `tests/gitconfig_test.sh` and its rows in `docs/reference/git.md`.
   - `claude/cloud-setup.sh`: `tests/claude_cloud_setup_test.sh`.
+  - A change to `github/sync.py` needs both sync test suites and both GitHub guides. Use the fixture CLI for development. Remote writes need separate owner approval.
   - `github/labels.tsv` or `github/sync-labels.sh`: `tests/sync_labels_test.sh` and `docs/guides/github-labels.md` (the test checks its label table against `labels.tsv`).
   - `github/ruleset.json`, `github/repo-settings.json` or `github/sync-settings.sh`: `tests/sync_settings_test.sh`, `docs/guides/github-settings.md` (the test checks it names every rule and setting) and the ruleset design decision in `docs/architecture/overview.md`.
   - `agents/AGENTS.md`: the matching heredoc in `claude/cloud-setup.sh` (the test compares them byte for byte).

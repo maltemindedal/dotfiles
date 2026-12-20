@@ -21,22 +21,17 @@ expect() { # expect <description> <got> <expected>
   fi
 }
 
+if ! command -v python3 >/dev/null; then
+  echo 'skip GitHub sync needs Python 3'
+  exit 0
+fi
 mkdir "$TMP/bin"
-cat > "$TMP/bin/gh" <<'STUB'
-#!/bin/sh
-case "$1 $2" in
-  "api "*) printf 'me/one\nme/two\n' ;;
-  "repo list") printf '%s/repo\n' "$3" ;;
-  "label list") cat "$STUB_HAVE" ;;
-  "label create")
-    printf '%s\n' "$*" >> "$STUB_LOG"
-    [ "${STUB_CREATE_FAILS:-0}" -eq 0 ] ;;
-  *) echo "unexpected gh call: $*" >&2; exit 9 ;;
-esac
-STUB
+cp "$REPO/tests/fixtures/gh" "$TMP/bin/gh"
 chmod +x "$TMP/bin/gh"
-export PATH="$TMP/bin:$PATH" STUB_LOG="$TMP/log" STUB_HAVE="$TMP/have"
-
+for cmd in sh dirname python3; do ln -s "$(command -v "$cmd")" "$TMP/bin/$cmd"; done
+export GH_HOST=github.com STUB_DIR="$TMP" TMPDIR="$TMP"
+STUB_LOG="$TMP/log"
+cp "$REPO/github/repo-settings.json" "$TMP/repo"
 # The stub repo already has every label right, except one with a wrong colour and
 # one missing, plus a label of its own.
 CANON=$(grep -v '^#' "$REPO/github/labels.tsv")
@@ -46,10 +41,14 @@ drifted() {
   printf '%s\n' "$CANON" | sed -n "1s/${TAB}[0-9a-f]\{6\}${TAB}/${TAB}000000$TAB/p; 3,\$p"
   printf 'frontend\td4c5f9\tOnly this repo has it\n'
 }
+capture() {
+  python3 -c 'import json, sys
+print(json.dumps([dict(zip(("name","color","description"),line.rstrip("\n").split("\t"))) for line in sys.stdin]))' > "$TMP/labels"
+}
 run() { # run <args...>; sets out and code
   : > "$STUB_LOG"
   code=0
-  out=$(sh "$REPO/github/sync-labels.sh" "$@" 2>&1) || code=$?
+  out=$(PATH="$TMP/bin" sh "$REPO/github/sync-labels.sh" "$@" 2>&1) || code=$?
 }
 
 # --- labels.tsv is well formed ---
@@ -63,7 +62,7 @@ expect "github-labels guide: its table lists every label in labels.tsv, in order
   "$(sed -n 's/^| `\([^`]*\)` | .*/\1/p' "$GUIDE")" "$(printf '%s\n' "$CANON" | cut -f1)"
 
 # --- --check reports and changes nothing ---
-drifted > "$STUB_HAVE"
+drifted | capture
 run --check me/one
 expect "--check exits 1 when a repo differs" "$code" 1
 expect "--check lists the changed and the missing label" "$out" "DIFF me/one
@@ -71,31 +70,43 @@ expect "--check lists the changed and the missing label" "$out" "DIFF me/one
      create $SECOND"
 expect "--check creates no labels" "$(cat "$STUB_LOG")" ""
 
-# --- a sync fixes only what differs ---
 run me/one
+expect "read-only default" "$code" 1
+expect "default makes no writes" "$(cat "$STUB_LOG")" ""
+run --apply me/one
 expect "sync exits 0" "$code" 0
-expect "sync updates the changed label and creates the missing one, nothing else" "$(cut -d' ' -f3- "$STUB_LOG" | sed 's/ -R .*//')" "$FIRST
-$SECOND"
-expect "sync passes --force so an existing label is updated" "$(grep -c -- '--force' "$STUB_LOG")" 2
-case $(cat "$STUB_LOG") in *frontend*) fail "sync leaves a repo's own labels alone" ;; *) pass "sync leaves a repo's own labels alone" ;; esac
+expect "only changed and missing labels" "$(cut -d' ' -f1-2 "$STUB_LOG")" "PATCH repos/me/one/labels/$FIRST
+POST repos/me/one/labels"
+expect "creates expected label" "$(tail -1 "$STUB_LOG" | grep -c "$SECOND")" 1
+run --apply me/one
+expect "repeat has no drift" "$code" 0
+expect "repeat makes no writes" "$(cat "$STUB_LOG")" ""
+expect "sync leaves a repo's own labels alone" "$(grep -c frontend "$TMP/labels")" 1
 
 # --- a repo that matches is left alone ---
-{ printf '%s\n' "$CANON"; printf 'frontend\td4c5f9\tOnly this repo has it\n'; } > "$STUB_HAVE"
+{ printf '%s\n' "$CANON"; printf 'frontend\td4c5f9\tOnly this repo has it\n'; } | capture
 run --check me/one
 expect "--check exits 0 when every label matches" "$code" 0
 expect "--check prints ok for a matching repo" "$out" "ok   me/one"
 run
-expect "no arguments: syncs every repo gh api lists" "$out" "ok   me/one
+expect "no arguments: checks every repo gh api lists" "$out" "ok   me/one
 ok   me/two"
 run someone
 expect "OWNER: syncs that owner's repos" "$out" "ok   someone/repo"
 expect "a matching repo gets no label calls" "$(cat "$STUB_LOG")" ""
 
 # --- failures ---
-drifted > "$STUB_HAVE"
-STUB_CREATE_FAILS=1 run me/one
+drifted | capture
+STUB_MODE=fail run --apply me/one
+unset STUB_MODE
 expect "a failed label change exits 1" "$code" 1
-case $out in "FAIL me/one"*) pass "a failed label change prints FAIL" ;; *) fail "a failed label change prints FAIL: $out" ;; esac
+case $out in *"FAIL me/one"*) pass "a failed label change prints FAIL" ;; *) fail "a failed label change prints FAIL: $out" ;; esac
+run --apply
+expect "reject fleet write" "$code" 2
+run --apply me
+expect "reject owner write" "$code" 2
+run --apply me/one me/two
+expect "reject multiple writes" "$code" 2
 run me/one/extra
 expect "a malformed argument exits 2" "$code" 2
 expect "a malformed argument makes no gh call" "$(cat "$STUB_LOG")" ""

@@ -1,9 +1,9 @@
 #!/bin/sh
 # github/sync-settings.sh must create a missing ruleset, rewrite one that
 # differs, set repo settings that differ, leave matching repos and other
-# rulesets alone, skip the ruleset where the plan has none, and change nothing
+# rulesets alone, report missing ruleset access, and change nothing
 # with --check. Each case runs the script with a stub gh that logs its writes.
-# No network. Needs jq, like the script.
+# No network. Uses jq for fixture data.
 #
 #   sh tests/sync_settings_test.sh
 set -eu
@@ -26,37 +26,24 @@ expect() { # expect <description> <got> <expected>
   fi
 }
 
+if ! command -v python3 >/dev/null; then
+  echo 'skip GitHub sync needs Python 3'
+  exit 0
+fi
 mkdir "$TMP/bin"
-cat > "$TMP/bin/gh" <<'STUB'
-#!/bin/sh
-case "$1 $2" in
-  "api --paginate") printf 'me/one\nme/two\n'; exit ;;
-  "repo list") printf '%s/repo\n' "$3"; exit ;;
-  "api -X")
-    printf '%s %s %s\n' "$3" "$4" "$(jq -c . "$6")" >> "$STUB_LOG"
-    exit "${STUB_WRITE_FAILS:-0}" ;;
-esac
-case "$1 $2" in
-  "api "*/rulesets/*) cat "$STUB_RULESET" ;;
-  "api "*/rulesets*)
-    if [ -n "${STUB_NO_PLAN-}" ]; then
-      echo '{"message":"Upgrade to GitHub Pro or make this repository public to enable this feature.","status":"403"}'
-      exit 1
-    fi
-    cat "$STUB_LIST" ;;
-  "api repos/"*) cat "$STUB_REPO" ;;
-  *) echo "unexpected gh call: $*" >&2; exit 9 ;;
-esac
-STUB
+cp "$REPO/tests/fixtures/gh" "$TMP/bin/gh"
 chmod +x "$TMP/bin/gh"
-export PATH="$TMP/bin:$PATH" STUB_LOG="$TMP/log" STUB_REPO="$TMP/repo" STUB_LIST="$TMP/list" STUB_RULESET="$TMP/ruleset"
-
+for cmd in sh dirname python3; do ln -s "$(command -v "$cmd")" "$TMP/bin/$cmd"; done
+export GH_HOST=github.com STUB_DIR="$TMP" TMPDIR="$TMP"
+STUB_LOG="$TMP/log"
+cp "$REPO/github/repo-settings.json" "$TMP/repo"
+STUB_REPO="$TMP/repo" STUB_RULESET="$TMP/rule" STUB_LIST="$TMP/list"
 RULESET="$REPO/github/ruleset.json"
 NAME=$(jq -r .name "$RULESET")
 run() { # run <args...>; sets out and code
   : > "$STUB_LOG"
   code=0
-  out=$(sh "$REPO/github/sync-settings.sh" "$@" 2>&1) || code=$?
+  out=$(PATH="$TMP/bin" sh "$REPO/github/sync-settings.sh" "$@" 2>&1) || code=$?
 }
 # matching: the repo has every setting and the ruleset as GitHub returns it, with
 # the fields GitHub adds, the rules in another order, and a ruleset of its own.
@@ -88,7 +75,7 @@ run --check me/one
 expect "--check exits 0 when the repo matches" "$code" 0
 expect "--check prints ok for a matching repo" "$out" "ok   me/one"
 run
-expect "no arguments: syncs every repo gh api lists" "$out" "ok   me/one
+expect "no arguments: checks every repo gh api lists" "$out" "ok   me/one
 ok   me/two"
 run someone
 expect "OWNER: syncs that owner's repos" "$out" "ok   someone/repo"
@@ -97,40 +84,53 @@ expect "a matching repo gets no writes" "$(cat "$STUB_LOG")" ""
 # --- drift: a setting off and the ruleset changed ---
 matching
 jq '.delete_branch_on_merge = false' "$STUB_REPO" > "$TMP/x" && mv "$TMP/x" "$STUB_REPO"
-jq '.bypass_actors = [{actor_id: 5, actor_type: "RepositoryRole", bypass_mode: "always"}]' "$STUB_RULESET" > "$TMP/x" && mv "$TMP/x" "$STUB_RULESET"
+jq '.rules = [.rules[0]]' "$STUB_RULESET" > "$TMP/x" && mv "$TMP/x" "$STUB_RULESET"
+run me/one
+expect "default check reports drift" "$code" 1
+expect "default check makes no writes" "$(cat "$STUB_LOG")" ""
 run --check me/one
-expect "--check exits 1 when the repo differs" "$code" 1
-expect "--check lists the setting and the ruleset" "$out" "DIFF me/one
+expect "--check lists both changes" "$out" "DIFF me/one
      set delete_branch_on_merge
      update ruleset $NAME"
 expect "--check makes no writes" "$(cat "$STUB_LOG")" ""
-run me/one
-expect "sync exits 0" "$code" 0
-expect "sync patches the settings and puts the ruleset by its id, nothing else" "$(cut -d' ' -f1-2 "$STUB_LOG")" "PATCH repos/me/one
+for mode in unavailable invalid partial changed; do
+  STUB_MODE=$mode run --apply me/one
+  unset STUB_MODE
+  expect "REMOTE-01: $mode fails" "$code" 1
+  expect "REMOTE-01: $mode makes no writes" "$(cat "$STUB_LOG")" ""
+done
+run --apply me/one
+expect "approved sync succeeds" "$code" 0
+expect "only planned settings and ruleset change" "$(cut -d' ' -f1-2 "$STUB_LOG")" "PATCH repos/me/one
 PUT repos/me/one/rulesets/42"
 expect "sync sends the canonical ruleset" "$(sed -n 2p "$STUB_LOG" | cut -d' ' -f3- | jq -S -c .)" "$(jq -S -c . "$RULESET")"
-
-# --- a missing ruleset is created ---
+run --apply me/one
+expect "rerun makes no writes" "$(cat "$STUB_LOG")" ""
 matching
-echo '[{"id": 7, "name": "Release tags", "source_type": "Repository"}]' > "$STUB_LIST"
-run me/one
-expect "a missing ruleset is created" "$out" "sync me/one
-     create ruleset $NAME"
-expect "creating posts to the repo's rulesets" "$(cut -d' ' -f1-2 "$STUB_LOG")" "POST repos/me/one/rulesets"
-
-# --- a plan without rulesets ---
+jq '.rules += [{"type":"required_signatures"}]' "$STUB_RULESET" > "$TMP/x" && mv "$TMP/x" "$STUB_RULESET"
+run --apply me/one
+expect "stronger policy is a conflict" "$code" 1
+expect "stronger policy stays intact" "$(cat "$STUB_LOG")" ""
 matching
-STUB_NO_PLAN=1 run --check me/one
-unset STUB_NO_PLAN # a prefix assignment to a function call outlives it in sh
-expect "no rulesets on the plan: exits 0 and says why" "$code $out" "0 ok   me/one
-     no ruleset: GitHub has none for private repos on a free plan"
-
-# --- failures ---
+jq '. + [.[-1]]' "$STUB_LIST" > "$TMP/x" && mv "$TMP/x" "$STUB_LIST"
+run --apply me/one
+expect "ambiguous name fails" "$code" 1
+expect "ambiguous name makes no writes" "$(cat "$STUB_LOG")" ""
 matching
 echo '[]' > "$STUB_LIST"
-STUB_WRITE_FAILS=1 run me/one
-expect "a failed write exits 1" "$code" 1
-case $out in "FAIL me/one"*) pass "a failed write prints FAIL" ;; *) fail "a failed write prints FAIL: $out" ;; esac
+for mode in fail stale lost-response; do
+  STUB_MODE=$mode run --apply me/one
+  unset STUB_MODE
+  if [ "$mode" = lost-response ]; then want=0; else want=1; fi
+  expect "verified result after $mode" "$code" "$want"
+  expect "create once after $mode" "$(cut -d' ' -f1-2 "$STUB_LOG")" "POST repos/me/one/rulesets"
+done
+run --apply
+expect "reject fleet write" "$code" 2
+run --apply me
+expect "reject owner write" "$code" 2
+run --apply me/one me/two
+expect "reject multiple writes" "$code" 2
 run me/one/extra
 expect "a malformed argument exits 2" "$code" 2
 expect "a malformed argument makes no gh call" "$(cat "$STUB_LOG")" ""
