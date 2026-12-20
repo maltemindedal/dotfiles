@@ -78,7 +78,7 @@ The installer validates both planned edits before publishing either. For each ch
 
 `shell/.zshrc` sources two plugins from `~/.zsh/plugins/` if they exist:
 
-For a new installation, use the revisions in `install.sh`. The installer fetches each commit into a private staging directory and checks for its startup script before publishing it. On failure, inspect the reported staging path. Existing installations stay in place, including local changes. An incomplete plugin directory stops the install. Review any drift warning before starting a new shell.
+For a new installation, use the revisions in `install.sh`. The installer fetches each commit into a private staging directory. It checks the revision and requires a non-empty, tracked startup file that is not a symlink. Git must report no changes to tracked `*.zsh` files. If verification fails, the plugin stays in the reported staging directory for inspection. Earlier changes can remain in place. Existing installations stay in place, including local changes. An incomplete plugin directory stops the install. Review any drift warning before starting a new shell.
 
 The installer clears repository-specific Git variables before changing the home. If Git cannot list them, installation stops. For manual setup, use a fresh terminal outside any Git hook and start with both destinations absent. Run the following in a subshell from the checkout.
 
@@ -89,11 +89,22 @@ The installer clears repository-specific Git variables before changing the home.
   for name in zsh-autosuggestions zsh-syntax-highlighting; do
     dir="$HOME/.zsh/plugins/$name"
     pin=$(awk -v name="$name" '$1 == "plugin" && $2 == name {print $3}' install.sh)
-    mkdir "$dir"
-    git -C "$dir" init -q
-    git -C "$dir" remote add origin "https://github.com/zsh-users/$name"
-    git -C "$dir" fetch --depth 1 origin "$pin"
-    git -C "$dir" checkout -q --detach "$pin"
+    [ -n "$pin" ]
+    [ ! -e "$dir" ] && [ ! -L "$dir" ] || exit 1
+    stage=$(mktemp -d "$HOME/.zsh/plugins/.$name.XXXXXXXX")
+    echo "Preparing $name at $pin in $stage"
+    git -C "$stage" init -q
+    git -C "$stage" remote add origin "https://github.com/zsh-users/$name"
+    git -C "$stage" fetch --depth 1 origin "$pin"
+    git -C "$stage" checkout -q --detach "$pin"
+    [ -f "$stage/$name.zsh" ]
+    [ ! -L "$stage/$name.zsh" ]
+    [ -s "$stage/$name.zsh" ]
+    [ "$(git -C "$stage" rev-parse --verify HEAD)" = "$pin" ]
+    git -C "$stage" ls-files --error-unmatch -- "$name.zsh"
+    git -C "$stage" diff --quiet HEAD -- '*.zsh'
+    [ ! -e "$dir" ] && [ ! -L "$dir" ] || exit 1
+    mv "$stage" "$dir"
   done
 )
 ```

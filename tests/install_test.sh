@@ -38,9 +38,18 @@ case $3 in
   init) mkdir "$dir/.git" ;;
   remote) echo "${6##*/}" > "$dir/.git/name" ;;
   fetch) echo "$8" > "$dir/.git/revision" ;;
-  checkout) : > "$dir/$(cat "$dir/.git/name").zsh" ;;
+  checkout)
+    entry="$dir/$(cat "$dir/.git/name").zsh"
+    case $HOME in
+      */plugin-link) ln -s "$dir/.git/name" "$entry" ;;
+      */plugin-empty) : > "$entry" ;;
+      *) echo : > "$entry" ;;
+    esac
+    case $HOME in */plugin-wrong) echo other > "$dir/.git/revision" ;; esac
+    ;;
   rev-parse) cat "$dir/.git/revision" ;;
-  diff) exit 0 ;;
+  ls-files) case $HOME in */plugin-untracked) exit 1 ;; esac ;;
+  diff) case $HOME in */plugin-dirty) exit 1 ;; esac ;;
   *) exit 1 ;;
 esac
 EOF
@@ -112,6 +121,15 @@ H=$(new_home no-context)
 check "PLUGIN-01: stop if Git cannot report local variables" status_is 1 run_install "$H"
 check "PLUGIN-01: failed Git discovery preserves the home" empty_dir "$H"
 
+# A successful checkout command alone does not establish a usable plugin.
+for scenario in wrong dirty empty link untracked; do
+  H=$(new_home "plugin-$scenario")
+  check "PLUGIN-02: rejects the $scenario checkout" status_is 1 run_install "$H"
+  check "PLUGIN-02: reports the staging path ($scenario)" \
+    grep -q 'Could not verify zsh-autosuggestions.*in .*/\.zsh-autosuggestions\.' "$H.err"
+  check "PLUGIN-02: keeps the $scenario checkout out of shell startup" test ! -e "$H/.zsh/plugins/zsh-autosuggestions"
+done
+
 # --- Fresh install ---
 H=$(new_home fresh)
 check "fresh: exits 0" run_install "$H"
@@ -154,6 +172,7 @@ cp "$H/.gitconfig.local" "$H.local"
 check "rerun: exits 0" run_install "$H"
 check "rerun: links unchanged" links_ok "$H"
 check "rerun: does not fetch again" [ "$(count ' fetch --quiet' "$H.log")" -eq 2 ]
+check "PLUGIN-02: clean checkouts need no review" test "$(count 'Review local plugin' "$H.err")" -eq 0
 check "rerun: reports plugins already present" [ "$(count 'already present' "$H.out")" -eq 2 ]
 check "rerun: leaves the copied Codex and Cursor configs up to date" [ "$(count '(up to date)$' "$H.out")" -eq 2 ]
 check "rerun: makes no backups" [ "$(count 'backed up' "$H.out")" -eq 0 ]

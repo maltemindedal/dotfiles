@@ -16,3 +16,4 @@ DIAG-03	doctor	Check the complete installer link block or report an incomplete c
 CLOUD-01	claude_cloud_setup	Preserve previous cloud settings, instructions and unrelated fields.
 VERIFY-01	verify	Run verification in the intended checkout even when Git exports a different worktree.
 PLUGIN-01	install	Keep the calling Git repository and index out of installation.
+PLUGIN-02	install	Verify the pinned revision and tracked startup script before publishing a new plugin.
