@@ -61,7 +61,7 @@ env -i HOME="$H" PATH=/usr/bin:/bin zsh -c 'alias -L' > "$TMP/base" 2>/dev/null 
 if [ -s "$TMP/err" ]; then
   fail "non-interactive source: no stderr and no completions (put them inside [[ -o interactive ]]): $(head -2 "$TMP/err" | tr '\n' ' ')"
 else
-  pass "non-interactive source: no stderr and no completions"
+  pass "SHELL-01: non-interactive source has no stderr or completions"
 fi
 extra=$(grep '^alias ' "$TMP/snapshot" | grep -vxF -f "$TMP/base" || true)
 if [ -n "$extra" ]; then

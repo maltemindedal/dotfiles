@@ -44,7 +44,7 @@ Keys in the included file override earlier values. On macOS `install.sh` creates
 
 To point Git at another file, change the value; `install.sh` leaves a value that is already set.
 
-On Windows, start from `git/.gitconfig.windows` (see [Windows setup](windows-setup.md)) and append to it.
+On Windows, follow [Windows setup](windows-setup.md) to add the two Windows keys without replacing an existing include.
 
 To use a different identity for a work machine:
 

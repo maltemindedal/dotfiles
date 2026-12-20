@@ -31,7 +31,7 @@ An installer that appends to `~/.zprofile` edits `shell/.zprofile` through the l
 
 ## SSH agent
 
-The macOS ssh-agent starts empty after a reboot, and commit signing fails until it holds the key. If the agent has no keys, `.zshrc` runs `/usr/bin/ssh-add --apple-load-keychain`, which loads keys whose passphrases are stored in the login keychain without prompting.
+The macOS ssh-agent starts empty after a reboot, and commit signing fails until it holds the key. When the agent has identities, `.zshrc` checks the literal public key in the global Git configuration, including local overrides. It ignores the key comment. If the agent is empty or lacks that key, `.zshrc` runs `/usr/bin/ssh-add --apple-load-keychain`, which loads keys whose passphrases are stored in the login keychain without prompting.
 
 ## Shell options
 
@@ -136,6 +136,7 @@ Missing tools do not prevent shell startup. `.zshrc` checks before it runs tool 
 
 | Tool | What it enables |
 |------|-----------------|
+| `git` | Reads the configured signing key when the SSH agent has identities. Shell startup can skip this check. Installation still requires Git. |
 | `starship` | Prompt (`starship init zsh`, run last). Config: `shell/starship.toml` → `~/.config/starship.toml` |
 | `fzf` | Ctrl-R / Ctrl-T / Alt-C widgets via `fzf --zsh` |
 | `zoxide` | `z <dir>` smart cd |

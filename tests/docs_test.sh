@@ -178,7 +178,7 @@ listed "getting started: runs the same brew install as install.sh" \
 listed "architecture overview: maps every target install.sh links" \
   "$(printf '%s\n' "$LINKS" | while read -r src dst; do printf '→ ~/%s \n' "$dst"; done)" \
   "$(cat docs/architecture/overview.md)"
-MERGES=$(sed -n 's/^merge [a-z]* \([^ ]*\)  *"\$HOME\/\([^"]*\)"$/\1 \2/p' install.sh)  # <source> <target under ~>
+MERGES=$(sed -n 's/^merge [a-z]* \([^ ]*\)  *"\$HOME\/\([^"]*\)" .*/\1 \2/p' install.sh)  # <source> <target under ~>
 listed "getting started: copies every file install.sh merges" \
   "$(printf '%s\n' "$MERGES" | while read -r src dst; do printf 'cp -n "$PWD/%s" ~/%s\n' "$src" "$dst"; done)" \
   "$(cat docs/getting-started.md)"
@@ -187,6 +187,27 @@ listed "architecture overview: maps every file install.sh merges" \
   "$(cat docs/architecture/overview.md)"
 listed "architecture overview: lists every file in shell/, git/, ssh/, agents/, claude/, codex/, cursor/ and github/" \
   "$(git ls-files shell git ssh agents claude codex cursor github | sed 's|.*/|  |; s/$/ /')" "$(cat docs/architecture/overview.md)"
+
+# Windows instructions must never overwrite an existing profile or Git include.
+windows=docs/guides/windows-setup.md
+if [ "$(grep -c '\[System.IO.File\]::Copy(.*\$false)$' "$windows")" -eq 5 ] &&
+   ! grep -q 'Copy-Item ' "$windows" && grep -q 'skip the copy' "$windows"; then
+  pass "Windows: all five copies refuse existing files"
+else
+  fail "Windows: preserve existing files and merge local Git settings"
+fi
+
+# Map stable requirement IDs to focused regression cases.
+if ! awk -F '\t' 'NF != 3 || $1 !~ /^[A-Z]+-[0-9][0-9]$/ || seen[$1]++ ||
+    $2 !~ /^[a-z_]+$/ || !$3 { exit 1 } END { if (!NR) exit 1 }' tests/contracts.tsv; then
+  fail "contracts: expected unique IDs, suite names and descriptions"
+else
+  while IFS="$(printf '\t')" read -r id suite description; do
+    if ! grep -qF "$id:" "tests/${suite}_test.sh"; then
+      fail "contracts: $suite has no case for $id ($description)"
+    fi
+  done < tests/contracts.tsv
+fi
 
 # --- AGENTS.md names only repo paths that exist ---
 # A backticked token shaped like a relative path (dir/file, no spaces or

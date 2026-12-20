@@ -8,7 +8,10 @@ Closes #
 
 From [CONTRIBUTING.md](https://github.com/maltemindedal/dotfiles/blob/main/CONTRIBUTING.md#making-a-change):
 
+- [ ] Worked in an unlinked checkout and reviewed the staged diff
 - [ ] `sh tests/check.sh`
-- [ ] `reload`
+- [ ] `.agents/skills/verify-dotfiles/scripts/verify.sh all`
+- [ ] Recorded revision, results, failures and skips
+- [ ] Identified SSH, agent permission and GitHub policy changes for owner review
 - [ ] Added or updated a case in `tests/` if this changes what `install.sh` or `.zshrc` does
 - [ ] Updated the docs that describe the change

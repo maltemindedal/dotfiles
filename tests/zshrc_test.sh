@@ -164,6 +164,24 @@ check "nvm: a malformed alias does not abort the rest of .zshrc" \
   test "$(zi "$H" 'print -r -- $LOCAL_MARK' 2>/dev/null)" = loaded
 check "nvm: a malformed alias prints no error" no_stderr zi "$H" true
 
+# A different identity in the agent must not prevent loading the signing key.
+H=$(new_home identities)
+cat > "$H/ssh-add" <<'STUB'
+#!/bin/sh
+if [ "$1" = -L ]; then cat "$HOME/keys"; else echo "$*" >> "$HOME/load"; fi
+STUB
+chmod +x "$H/ssh-add"
+sed "s|/usr/bin/ssh-add|$H/ssh-add|g" "$REPO/shell/.zshrc" > "$H/test.zsh"
+printf '[include]\n path = ~/.gitconfig.local\n' > "$H/.gitconfig"
+printf '[user]\n signingkey = key::ssh-ed25519 expected local\n' > "$H/.gitconfig.local"
+echo 'ssh-ed25519 other expected' > "$H/keys"
+source_fixture() { env -i HOME="$H" PATH=/usr/bin:/bin zsh -fc 'source ~/test.zsh'; }
+check "signing: source with unrelated key" source_fixture
+check "signing: loads keychain for missing identity" grep -qx -- '--apple-load-keychain -q' "$H/load"
+echo 'ssh-ed25519 expected other-comment' >> "$H/keys"
+check "signing: source with signing key" source_fixture
+check "signing: skips second load" test "$(wc -l < "$H/load" | tr -d ' ')" = 1
+
 # --- bun completions ---
 H=$(new_home bun)
 mkdir -p "$H/.bun" && printf 'BUN_COMP_MARK=loaded\n' > "$H/.bun/_bun"

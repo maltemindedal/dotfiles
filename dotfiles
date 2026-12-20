@@ -1,19 +1,14 @@
 #!/usr/bin/env python3
 """Check the installed macOS configuration."""
-import json
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-try:
-    import tomllib
-except ImportError:
-    try:
-        import tomli as tomllib
-    except ImportError:
-        tomllib = None
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+from settings import differences, strict_json, tomllib
 
 ROOT = Path(__file__).resolve().parent
 HOME = Path.home()
@@ -58,28 +53,7 @@ def compare_settings(name, source, target, parse):
             raise ValueError
     except (OSError, ValueError):
         return check(f"{name} settings missing or invalid", False)
-    # The installer owns whole TOML tables and top-level JSON values.
-    changed = []
-    for key, value in expected.items():
-        current = actual.get(key)
-        if isinstance(value, dict) and isinstance(current, dict):
-            changed.extend(f"{key}.{field}" for field in value
-                           if field not in current or current[field] != value[field]
-                           or type(current[field]) is not type(value[field]))
-            extra = current.keys() - value.keys()
-            if name == "Codex":
-                # install.sh replaces a tracked table but preserves separate child tables.
-                for header in re.findall(r"(?m)^[ \t]*\[.*$", text):
-                    try:
-                        section = parse(header).get(key)
-                    except ValueError:
-                        continue
-                    if isinstance(section, dict):
-                        extra.difference_update(section)
-            if extra:
-                changed.append(f"{key} (extra fields)")
-        elif key not in actual or current != value or type(current) is not type(value):
-            changed.append(key)
+    changed = list(differences(actual, expected))
     detail = " (" + ", ".join(changed) + ")" if changed else ""
     return check(f"{name} tracked settings{detail}", not changed)
 
@@ -129,7 +103,7 @@ def doctor():
         failures += compare_settings("Codex", "codex/config.toml", ".codex/config.toml", tomllib.loads)
     else:
         failures += check("Codex unchecked (requires Python 3.11+ or tomli)", False)
-    failures += compare_settings("Cursor", "cursor/cli-config.json", ".cursor/cli-config.json", json.loads)
+    failures += compare_settings("Cursor", "cursor/cli-config.json", ".cursor/cli-config.json", strict_json)
     failures += check("Git SSH commit signing configuration and signer", signing_configured())
 
     try:

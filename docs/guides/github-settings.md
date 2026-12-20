@@ -1,45 +1,30 @@
 # Keep GitHub branch protection and repo settings the same in every repo
 
-Every repo protects its default branch with the same ruleset and deletes a pull request's branch once it is merged. [`github/ruleset.json`](../../github/ruleset.json) holds the ruleset, [`github/repo-settings.json`](../../github/repo-settings.json) holds the repo settings, and [`github/sync-settings.sh`](../../github/sync-settings.sh) applies both with the GitHub CLI.
+The shared policy protects each default branch with the same ruleset and deletes a pull request's branch once it is merged. [`github/ruleset.json`](../../github/ruleset.json) holds the ruleset, [`github/repo-settings.json`](../../github/repo-settings.json) holds the managed boolean settings, and [`github/sync-settings.sh`](../../github/sync-settings.sh) applies both with the GitHub CLI.
 
-## Requirements
+## Check the settings and ruleset
 
-- [`gh`](https://cli.github.com), logged in (`gh auth login`) as an account with admin access to the repos.
-- `jq`, which macOS includes.
-
-## Set up a new repo
-
-After creating a repo, give it the labels and the settings:
-
-```sh
-sh github/sync-labels.sh OWNER/REPO
-sh github/sync-settings.sh OWNER/REPO
-```
-
-## Check that every repo matches
-
-```sh
-sh github/sync-settings.sh --check
-```
-
-It prints `ok` for each repo that matches and `DIFF` with what it would set, create or update for each repo that does not, then exits 1 if any repo differs. It changes nothing.
-
-## Sync the settings
+Use Python 3.9+ and [GitHub CLI](https://cli.github.com/manual/gh_api) with `--paginate --slurp` support. Authenticate to github.com with read access for checks. Both commands default to read-only operation.
 
 ```sh
 sh github/sync-settings.sh
+sh github/sync-settings.sh --check OWNER
+sh github/sync-settings.sh --check OWNER/REPO
 ```
 
-With no arguments the script covers every repo you own and every repo you administer in an organisation. It skips archived repos and forks. To cover other repos, name them:
+With no target, the command inspects repositories you own or administer as an organisation member, skipping forks and archives. An owner query stops at the 1,000-repository limit and asks for explicit targets. Exit 0 confirms a match. Exit 1 means drift or an incomplete check. Exit 2 indicates invalid arguments.
+
+## Apply one reviewed change set
+
+Review the reported differences, the tracked policy, the authenticated account and the target. Use administration permission only for the approved repository. Replace the placeholder below. The command rejects an owner, a list or an omitted target for writes.
 
 ```sh
-sh github/sync-settings.sh xmindm                 # every repo of a user or organisation
-sh github/sync-settings.sh maltemindedal/stash    # one repo
+sh github/sync-settings.sh --apply OWNER/REPO
 ```
 
-The script finds the ruleset by its name. It creates the ruleset where it is missing and rewrites it where its rules, target, conditions, enforcement or bypass list differ. It never deletes a ruleset, so a ruleset only one repo uses, such as one for release tags, stays. It sends the repo settings only when one of them differs.
+The command checks repository settings and all pages of local rulesets before any change. It creates a missing ruleset or adds missing protections to a compatible one. It refuses duplicate matches, different scope or bypass lists and extra rules. Review those conflicts manually. Missing ruleset access, including an unsupported plan, fails the check. It does not evaluate inherited policy.
 
-GitHub has no rulesets or branch protection for a private repo on a free plan, such as a private repo in a free organisation. The script prints `no ruleset` with the reason for such a repo, still applies the repo settings, and does not count it as a failure.
+Before writing, the command saves private recovery data in a temporary file and prints its path. Keep it until verification succeeds. It checks the plan again and reads back each change. If a call fails, check the current state before retrying. Compare the record with newer changes before restoring individual values. Never run two writers against the same target.
 
 ## What the settings do
 
@@ -62,7 +47,7 @@ It leaves out these rules on purpose:
 
 ## Change the settings
 
-1. Edit `github/ruleset.json` or `github/repo-settings.json`. The ruleset file uses the request body of GitHub's [create a repository ruleset](https://docs.github.com/en/rest/repos/rules#create-a-repository-ruleset) endpoint, and the settings file takes keys from its [update a repository](https://docs.github.com/en/rest/repos/repos#update-a-repository) endpoint.
-2. Run `sh tests/sync_settings_test.sh`, then `sh github/sync-settings.sh --check` to see which repos will change, then `sh github/sync-settings.sh` to apply it.
+1. Edit `github/ruleset.json` or `github/repo-settings.json`. The ruleset file uses the request body of GitHub's [create a repository ruleset](https://docs.github.com/en/rest/repos/rules#create-a-repository-ruleset) endpoint, and the settings file takes boolean keys from its [update a repository](https://docs.github.com/en/rest/repos/repos#update-a-repository) endpoint.
+2. Run `sh tests/sync_settings_test.sh`, then `sh github/sync-settings.sh --check` to see which repos will change, then apply it to each approved target as above.
 
 To rename the ruleset, rename it on GitHub in each repo first, then change `name` in `ruleset.json`. Otherwise the script creates a second ruleset next to the old one.

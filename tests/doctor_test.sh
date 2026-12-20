@@ -17,7 +17,7 @@ root="$TMP/repo"
 mkdir -p "$root/tests" "$HOME/.codex" "$HOME/.cursor" "$HOME/.ssh"
 cp "$REPO/dotfiles" "$REPO/install.sh" "$root/"
 cp "$REPO/tests/snapshot_test.sh" "$root/tests/"
-cp -R "$REPO/shell" "$REPO/git" "$REPO/ssh" "$REPO/agents" "$REPO/claude" "$REPO/codex" "$REPO/cursor" "$REPO/.agents" "$root/"
+cp -R "$REPO/lib" "$REPO/shell" "$REPO/git" "$REPO/ssh" "$REPO/agents" "$REPO/claude" "$REPO/codex" "$REPO/cursor" "$REPO/.agents" "$root/"
 git init -q -b test/doctor "$root"
 git -C "$root" config status.branch true
 git -C "$root" add shell/.zshrc tests/snapshot_test.sh
@@ -45,7 +45,8 @@ foo = true
 [projects.example]
 trust_level = "trusted"
 EOF
-sed '1a\
+sed 's/"vimMode": false/"vimMode": false, "local": true/
+1a\
   "host": "private-value",
 ' "$root/cursor/cli-config.json" > "$HOME/.cursor/cli-config.json"
 doctor="$HOME/.local/bin/dotfiles"
@@ -95,4 +96,4 @@ grep -q '^WARN Cannot read install.sh' "$TMP/missing"
 if grep -q private-value "$TMP/out"; then echo "FAIL printed config values"; exit 1; fi
 state > "$TMP/after"
 cmp "$TMP/before" "$TMP/after"
-echo "ok   drift reported without repair or config values"
+echo "ok   DIAG-01: drift reported without repair or config values"

@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Stateful local gh replacement for both sync commands."""
+import json
+import os
+import sys
+from pathlib import Path
+from urllib.parse import unquote
+
+root = Path(os.environ["STUB_DIR"])
+args = sys.argv[1:]
+if args[:2] == ["repo", "list"]:
+    print(json.dumps([{"nameWithOwner": args[2] + "/repo"}]))
+    sys.exit()
+
+assert args[:3] == ["api", "--hostname", "github.com"]
+endpoint = args[3].split("?")[0]
+mode = os.environ.get("STUB_MODE")
+if "-X" in args:
+    method = args[args.index("-X") + 1]
+    body = json.load(sys.stdin)
+    with (root / "log").open("a") as log:
+        print(method, endpoint, json.dumps(body), file=log)
+    if mode == "fail":
+        sys.exit(1)
+    if mode == "stale":
+        print("{}")
+        sys.exit()
+    if "/labels" in endpoint:
+        labels = json.loads((root / "labels").read_text())
+        if method == "POST":
+            labels.append(body)
+        else:
+            name = unquote(endpoint.split("/")[-1])
+            next(row for row in labels if row["name"] == name).update(body)
+        (root / "labels").write_text(json.dumps(labels))
+    elif "/rulesets" in endpoint:
+        body.update(id=42, source_type="Repository")
+        (root / "rule").write_text(json.dumps(body))
+        (root / "list").write_text(json.dumps([body]))
+    else:
+        (root / "repo").write_text(json.dumps(body))
+    if mode == "lost-response":
+        sys.exit(1)
+    print("{}")
+    sys.exit()
+
+if endpoint == "user":
+    print('{"login":"fixture"}')
+elif endpoint.endswith("/rulesets/42"):
+    print((root / "rule").read_text())
+elif endpoint.count("/") == 2 and endpoint.startswith("repos/"):
+    if mode == "invalid":
+        print("broken")
+    else:
+        data = json.loads((root / "repo").read_text())
+        data.update(full_name=endpoint[6:], id=1, archived=False, fork=False)
+        if mode == "changed":
+            if (root / "seen").exists():
+                data.update(id=2)
+            (root / "seen").touch()
+        print(json.dumps(data))
+else:
+    assert "--paginate" in args and "--slurp" in args
+    if mode == "unavailable":
+        sys.exit("Upgrade to GitHub")
+    if mode == "partial":
+        print("[]")
+        sys.exit()
+    if endpoint == "user/repos":
+        rows = [dict(full_name=n, permissions={"admin": True}, fork=False, archived=False)
+                for n in ("me/one", "me/two")]
+    else:
+        assert endpoint.endswith(("/labels", "/rulesets"))
+        rows = json.loads((root / ("labels" if endpoint.endswith("/labels") else "list")).read_text())
+    print(json.dumps([rows[:1], rows[1:]]))

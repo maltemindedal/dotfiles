@@ -8,7 +8,7 @@ This tutorial sets up zsh, the Starship prompt, Git with SSH commit signing, and
 - [Homebrew](https://brew.sh) installed at `/opt/homebrew` (Apple Silicon default). `shell/.zshrc` hard-codes this prefix for completions and nvm. `shell/.zprofile`, linked as `~/.zprofile`, runs Homebrew's `shellenv` command, so you can skip the commands the Homebrew installer prints under "Next steps".
 - `git` (ships with Xcode Command Line Tools).
 
-> Run `./install.sh --tools` to complete steps 2 through 4. The manual steps below show what it does.
+> Close Codex and Cursor and review both agent policies before running `./install.sh --tools` from the stable checkout. The manual steps below cover a fresh installation. `cp -n` leaves existing files unchanged.
 
 ## 1. Clone the repository
 
@@ -62,17 +62,41 @@ cp -n "$PWD/cursor/cli-config.json" ~/.cursor/cli-config.json
 
 For Codex, the installer sets only `project_doc_max_bytes` to 65536. Manage desktop preferences in Codex. The installer leaves them alone and `dotfiles doctor` ignores them.
 
-For the Cursor CLI, the installer turns off commit and PR attribution. The merge needs `jq`. If it is missing, the installer warns and leaves the existing Cursor file alone.
+### Recovery and policy review
+
+Review `claude/settings.json` and `cursor/cli-config.json`. The defaults disable both sandboxes. A fresh install links Claude settings and copies the Cursor file. Future pulls immediately change linked Claude settings. Replacing an existing Claude settings file or a Cursor link, or applying missing or changed Cursor permissions, approval, web search, sandbox or network settings, needs explicit approval. Compare both files privately. Only then add `--apply-policy` to the install command. It authorises both policies and replaces tracked lists, including the empty Cursor deny list.
+
+Changed regular files need Python 3.9 or later. For Codex use Python 3.11+ or install `tomli` for the selected interpreter. The installer updates a decimal root integer or inserts it above the file. It refuses unsupported syntax and checks the parsed result. Cursor needs `jq` for recursive merging. Unknown fields survive. Missing `jq` leaves the existing file alone and reports an incomplete install with exit 0. Malformed files or conflicting types stop installation.
+
+Only one installer may run per home. Close apps and editors first. The lock cannot stop an app writing between the last check and replacement. If an interruption leaves `~/.dotfiles-install.lock`, confirm no installer is running and remove only the empty directory with `rmdir ~/.dotfiles-install.lock`.
+
+The installer validates both planned edits before publishing either. It saves each changed regular file to a private, numbered backup and replaces the file in one rename. A later failure can leave earlier changes in place. Keep the output private. To recover, close writers, check for newer edits, move the current target aside to an unused name and restore the corresponding verified backup at its original path. Preserve links as links and keep every signer entry. Run `dotfiles doctor` to review drift before retrying.
 
 ## 3. Install the zsh plugins
 
 `shell/.zshrc` sources two plugins from `~/.zsh/plugins/` if they exist:
 
+For a new installation, use the revisions in `install.sh`. The installer fetches each commit into a private staging directory and checks for its startup script before publishing it. On failure, inspect the reported staging path. Existing installations stay in place, including local changes. An incomplete plugin directory stops the install. Review any drift warning before starting a new shell.
+
+For manual setup, start with both destinations absent. Run the following in a subshell from the checkout.
+
 ```sh
-mkdir -p ~/.zsh/plugins
-git clone https://github.com/zsh-users/zsh-autosuggestions ~/.zsh/plugins/zsh-autosuggestions
-git clone https://github.com/zsh-users/zsh-syntax-highlighting ~/.zsh/plugins/zsh-syntax-highlighting
+(
+  set -eu
+  mkdir -p ~/.zsh/plugins
+  for name in zsh-autosuggestions zsh-syntax-highlighting; do
+    dir="$HOME/.zsh/plugins/$name"
+    pin=$(awk -v name="$name" '$1 == "plugin" && $2 == name {print $3}' install.sh)
+    mkdir "$dir"
+    git -C "$dir" init -q
+    git -C "$dir" remote add origin "https://github.com/zsh-users/$name"
+    git -C "$dir" fetch --depth 1 origin "$pin"
+    git -C "$dir" checkout -q --detach "$pin"
+  done
+)
 ```
+
+To update an existing plugin, review the upstream changes and the local working tree first. Preserve the old directory under an unused name and rerun the installer from the stable checkout. Do not discard local changes.
 
 ## 4. Install the optional tools
 
