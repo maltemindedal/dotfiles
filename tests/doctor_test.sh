@@ -79,6 +79,50 @@ if [ "$hook_status" -ne "$baseline" ] || ! cmp -s "$TMP/out" "$TMP/hook"; then
 fi
 echo "ok   DIAG-02: caller repository and index do not affect the diagnosis"
 
+# A relative lookup must not trust a matching file in the caller's directory.
+# Bound the pipe case so a regression cannot leave the gate waiting for input.
+python3 - "$doctor" "$caller" "$baseline" <<'PYTEST'
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+doctor, caller, baseline = sys.argv[1:]
+home = Path.home()
+config = home / ".gitconfig.local"
+before = config.read_bytes()
+custom = Path(caller) / "private-signers"
+custom.write_bytes((home / ".ssh/allowed_signers").read_bytes())
+pipe = Path(caller) / "private-pipe"
+os.mkfifo(pipe)
+failures = []
+try:
+    for label, path, valid in (
+        ("absolute", str(custom), True),
+        ("relative", custom.name, False),
+        ("newline", str(custom) + "\n", False),
+        ("pipe", str(pipe), False),
+    ):
+        subprocess.run(["git", "config", "-f", config, "gpg.ssh.allowedSignersFile", path],
+                       check=True)
+        try:
+            result = subprocess.run([doctor, "doctor"], cwd=caller, capture_output=True,
+                                    timeout=10)
+        except subprocess.TimeoutExpired:
+            failures.append(label + " timed out")
+            continue
+        output = result.stdout + result.stderr
+        expected = b"ok   Git SSH" if valid else b"WARN Git SSH"
+        if (result.returncode != (int(baseline) if valid else 1)
+                or expected not in output or b"private-" in output or b"Traceback" in output):
+            failures.append(label)
+finally:
+    config.write_bytes(before)
+if failures:
+    sys.exit("FAIL DIAG-04: incorrect signers checks for " + ", ".join(failures))
+print("ok   DIAG-04: only a regular signers file at an absolute path can pass")
+PYTEST
+
 # Change only the formatting of a real declaration and remove its link.
 cp "$root/install.sh" "$TMP/original"
 mv "$HOME/.zprofile" "$TMP/profile-link"

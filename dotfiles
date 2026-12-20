@@ -2,6 +2,7 @@
 """Check the installed macOS configuration."""
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -29,15 +30,26 @@ def git(*args):
 
 def signing_configured():
     def config(key, *options):
-        return git("config", "--global", "--includes", *options, "--get", key)
+        # Only strip Git's delimiter. Newlines can be part of a path.
+        return git("config", "--global", "--includes", "--null", *options, "--get", key).removesuffix("\0")
+
+    def nonblocking(path, flags):
+        # A pipe could replace a regular file between the check and open.
+        return os.open(path, flags | os.O_NONBLOCK)
 
     try:
         signers = Path(config("gpg.ssh.allowedSignersFile", "--path"))
+        if not signers.is_absolute() or not signers.is_file():
+            return False
         email = config("user.email")
         key = config("user.signingkey").removeprefix("key::")
-        return (config("commit.gpgsign", "--bool") == "true"
-                and config("gpg.format") == "ssh" and email and key
-                and f'{email} namespaces="git" {key}' in signers.read_text().splitlines())
+        if (not email or not key or config("commit.gpgsign", "--bool") != "true"
+                or config("gpg.format") != "ssh"):
+            return False
+        expected = f'{email} namespaces="git" {key}'.encode()
+        with open(signers, "rb", opener=nonblocking) as stream:
+            return (stat.S_ISREG(os.fstat(stream.fileno()).st_mode)
+                    and any(line.rstrip(b"\r\n") == expected for line in stream))
     except (OSError, ValueError, subprocess.CalledProcessError):
         return False
 
