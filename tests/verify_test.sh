@@ -121,9 +121,9 @@ cp "$REPO/tests/check.sh" "$fixture/tests/"
 touch "$fixture/shell/.zshrc" "$fixture/shell/.zprofile" "$fixture/git/.gitconfig" \
   "$fixture/git/.gitconfig.windows" "$fixture/tests/lint.sh"
 printf '%s\n' 'echo "skip missing jq"' 'echo "ok   optional: skipped, missing tool"' > "$fixture/tests/example_test.sh"
-fixture_verify() {
-  env -i HOME="$TMP" PATH="$TMP/bin:/usr/bin:/bin" DOTFILES_VERIFY_ARTIFACTS="$TMP/art-$1" \
-    bash "$fixture/verify.sh" "$1" > "$TMP/$1.out" 2>&1
+fixture_verify() { # step [strict mode [PATH]]
+  env -i HOME="$TMP" PATH="${3:-$TMP/bin:/usr/bin:/bin}" ${2+"VERIFY_STRICT=$2"} \
+    DOTFILES_VERIFY_ARTIFACTS="$TMP/art-$1${2:+-$2}" bash "$fixture/verify.sh" "$1" > "$TMP/$1.out" 2>&1
 }
 # The verifier must select the checkout that contains the script.
 caller="$TMP/caller"
@@ -145,8 +145,24 @@ if fixture_verify gate && grep -q '^RESULT: PASS with SKIP (gate)' "$TMP/gate.ou
 else
   fail "verify.sh: reports each skipped case in a successful gate"
 fi
+rc=0
+fixture_verify gate 1 || rc=$?
+if [ "$rc" -ne 1 ] || ! grep -q '^RESULT: INCOMPLETE (gate).*VERIFY_STRICT=1' "$TMP/gate.out" ||
+  ! grep -q 'missing jq' "$TMP/art-gate-1/gate.skip" ||
+  ! grep -q 'optional: missing tool' "$TMP/art-gate-1/gate.skip"; then
+  fail "VERIFY-02: strict gate rejects skips and keeps both reasons"
+else
+  pass "VERIFY-02: strict gate rejects skips and keeps both reasons"
+fi
+rc=0
+fixture_verify gate yes || rc=$?
+if [ "$rc" -eq 2 ] && grep -q 'Usage: .*VERIFY_STRICT' "$TMP/gate.out" && [ ! -e "$TMP/art-gate-yes" ]; then
+  pass "verify.sh: invalid strict mode shows usage before running checks"
+else
+  fail "verify.sh: invalid strict mode shows usage before running checks"
+fi
 echo 'echo "NOTE preset differs"' > "$fixture/tests/example_test.sh"
-if fixture_verify gate && grep -qx '  NOTE preset differs' "$TMP/gate.out" &&
+if fixture_verify gate 1 && grep -qx '  NOTE preset differs' "$TMP/gate.out" &&
   grep -qx 'RESULT: PASS (gate)' "$TMP/gate.out"; then
   pass "verify.sh: surfaces notes without counting them as skips"
 else
@@ -154,11 +170,29 @@ else
 fi
 echo 'echo "skip missing jq"' >> "$fixture/tests/example_test.sh"
 echo 'exit 1' > "$fixture/tests/bad_test.sh"
-if fixture_verify gate || ! grep -qx 'RESULT: FAIL (gate)' "$TMP/gate.out"; then
-  fail "verify.sh: a failing suite takes precedence over skips"
-else
-  pass "verify.sh: a failing suite takes precedence over skips"
-fi
+for strict in 0 1; do
+  if fixture_verify gate "$strict" || ! grep -qx 'RESULT: FAIL (gate)' "$TMP/gate.out" ||
+    ! grep -q 'SKIP missing jq' "$TMP/gate.out"; then
+    fail "verify.sh: a failing suite takes precedence over skips (strict=$strict)"
+  else
+    pass "verify.sh: a failing suite takes precedence over skips (strict=$strict)"
+  fi
+done
+
+# Exclude optional tools even on a fully equipped host.
+mkdir "$TMP/minimal"
+for tool in bash git dirname basename mkdir; do
+  ln -s "$(command -v "$tool")" "$TMP/minimal/$tool"
+done
+for step in lint pwsh; do
+  if fixture_verify "$step" 0 "$TMP/minimal" && grep -q "^RESULT: PASS with SKIP ($step)" "$TMP/$step.out" &&
+    ! fixture_verify "$step" 1 "$TMP/minimal" && grep -q "^RESULT: INCOMPLETE ($step).*VERIFY_STRICT=1" "$TMP/$step.out" &&
+    grep -q "^$step: .*not installed" "$TMP/art-$step-1/$step.skip"; then
+    pass "verify.sh: only strict mode rejects a missing tool for $step"
+  else
+    fail "verify.sh: only strict mode rejects a missing tool for $step"
+  fi
+done
 
 printf '%s\n' '#!/bin/sh' 'echo 0' 'exit 42' > "$TMP/bin/pwsh"
 chmod +x "$TMP/bin/pwsh"

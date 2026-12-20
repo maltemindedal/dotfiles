@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # Verify the dotfiles the way a contributor does (there is no CI), and keep the evidence.
-# Usage: verify.sh <doctor|gate|lint|install|pwsh|cleanup|all>
+# Usage: [VERIFY_STRICT=0|1] verify.sh <doctor|gate|lint|install|pwsh|cleanup|all>
 set -uo pipefail
+
+usage() { sed -n '2,3p' "$0"; exit 2; }
+case ${VERIFY_STRICT-0} in
+  0|1) ;;
+  *) echo "Expected VERIFY_STRICT=0 or VERIFY_STRICT=1" >&2; usage >&2 ;;
+esac
 
 # Hooks export repository paths and an index that can override even git -C.
 git_vars=$(git rev-parse --local-env-vars) || exit 1
@@ -79,9 +85,11 @@ gate() {
   expect "tests/check.sh says all checks passed" "$ART/gate.stdout" "^all checks passed$"
   sed -n 's/^[[:space:]]*NOTE /  NOTE /p' "$ART/gate.stdout" || FAILED=1
   local skips
-  skips=$(sed -n 's/^[[:space:]]*skip /  SKIP /p' "$ART/gate.stdout")
+  skips=$(sed -n 's/^[[:space:]]*skip /  SKIP /p' "$ART/gate.stdout") || FAILED=1
   if [ -n "$skips" ]; then
     printf '%s\n' "$skips"
+    printf '%s\n' "$skips" > "$ART/gate.skip" || exit 1
+    echo "  See gate.stdout for the suite. Rerun gate where its prerequisites are available."
     SKIPPED=1
   fi
   if grep -q "^FAIL" "$ART/gate.stdout"; then echo "  FAIL a check printed FAIL"; FAILED=1; fi
@@ -89,7 +97,7 @@ gate() {
 
 # The extra check AGENTS.md lists for files the gate misses, run natively instead of in Docker.
 lint() {
-  command -v shellcheck >/dev/null || { skip "lint: shellcheck not installed" lint; return; }
+  command -v shellcheck >/dev/null || { skip "lint: shellcheck not installed (rerun lint with shellcheck on PATH or see AGENTS.md for Docker)" lint; return; }
   run lint shellcheck -S warning install.sh tests/*.sh "$SELF" || FAILED=1
   expect "shellcheck -S warning is clean" "$ART/lint.exit" "^0$"
 }
@@ -104,7 +112,7 @@ install() {
 }
 
 pwsh_check() {
-  command -v pwsh >/dev/null || { skip "pwsh: PowerShell not installed; shell/Microsoft.PowerShell_profile.ps1 is not parsed (AGENTS.md has the Docker command)" pwsh; return; }
+  command -v pwsh >/dev/null || { skip "pwsh: PowerShell not installed (rerun pwsh with pwsh on PATH or see AGENTS.md for Docker)" pwsh; return; }
   run pwsh pwsh -NoProfile -Command '$t=$null;$e=$null;[void][System.Management.Automation.Language.Parser]::ParseFile("shell/Microsoft.PowerShell_profile.ps1",[ref]$t,[ref]$e);$e.Count'
   expect "PowerShell exits 0" "$ART/pwsh.exit" "^0$"
   expect "PowerShell profile parses with 0 errors" "$ART/pwsh.stdout" "^0$"
@@ -120,7 +128,16 @@ case "${1:-}" in
   pwsh) pwsh_check ;;
   cleanup) cleanup ;;
   all) if doctor; then gate; lint; install; pwsh_check; else FAILED=1; echo "  doctor failed: not driving this checkout"; fi; cleanup ;;
-  *) sed -n '2,3p' "$0"; exit 2 ;;
+  *) usage ;;
 esac
-if [ "$FAILED" != 0 ]; then echo "RESULT: FAIL ($1)"; elif [ "$SKIPPED" != 0 ]; then echo "RESULT: PASS with SKIP ($1): skipped features are unverified"; else echo "RESULT: PASS ($1)"; fi
+if [ "$FAILED" != 0 ]; then
+  echo "RESULT: FAIL ($1)"
+elif [ "$SKIPPED" != 0 ] && [[ ${VERIFY_STRICT:-0} == 1 ]]; then
+  echo "RESULT: INCOMPLETE ($1): VERIFY_STRICT=1 requires all skipped checks to run"
+  exit 1
+elif [ "$SKIPPED" != 0 ]; then
+  echo "RESULT: PASS with SKIP ($1): skipped features are unverified"
+else
+  echo "RESULT: PASS ($1)"
+fi
 exit "$FAILED"

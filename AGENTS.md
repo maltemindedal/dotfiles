@@ -10,14 +10,19 @@ Use the [security policy](SECURITY.md) for execution isolation. A temporary home
 
 ## Commands
 
-There is no CI. `sh tests/check.sh` is the whole gate before every commit and PR. It runs `zsh -n` on `shell/.zshrc` and `shell/.zprofile`, `git config -l` on both gitconfigs, every `tests/*_test.sh` suite and `tests/lint.sh`, then prints `ok` or `FAIL` per check and exits 1 on any failure.
+There is no CI. Run the local gate before every commit and PR.
+
+- For a quick gate, run `sh tests/check.sh`. It runs `zsh -n` on `shell/.zshrc` and `shell/.zprofile`, parses both gitconfigs, then runs every `tests/*_test.sh` suite and `tests/lint.sh`. A failure exits 1. Read the `skip` lines even on success.
+- For complete verification, run `VERIFY_STRICT=1 .agents/skills/verify-dotfiles/scripts/verify.sh all`. This adds ShellCheck, installer argument checks and the PowerShell parse. Skips alone give `INCOMPLETE` and exit 1 in strict mode or `PASS with SKIP` and exit 0 by default. A failed check always gives `FAIL` and exits 1. Report failures and skips separately.
+
+On macOS a sandbox can make Git print a `DARWIN_USER_TEMP_DIR` warning on stderr. This can fail installer assertions that expect quiet stderr. A blocked private agent socket skips the signing test. Keep stderr and assertions intact. Rerun the same revision in an approved local environment with normal temporary directory access and a private test socket. Follow [SECURITY.md](SECURITY.md) for isolation.
 
 - A new `tests/<name>_test.sh` joins the gate without editing `check.sh`. Each suite keeps its fixtures in its own temporary directory. `DOTFILES_TEST_JOBS=1` runs the checks one at a time (default 4, range 1 to 16).
 - To see all of one check's output, run it alone, such as `sh tests/zshrc_test.sh`. Suites have no per-case filter.
 - To start the real shell with the real tools: `ZDOTDIR="$PWD/shell" TERM=dumb zsh -i -c exit; echo "exit $?"; rm -f shell/.zcompdump`. Expect exit 0. Two `can't change option: zle` lines and Starship's `TERM=dumb` error are normal.
 - No zsh on a Linux container: `apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -o Dpkg::Options::=--force-confold install -y zsh`.
-- Checks the gate misses (both need Docker):
-  - shellcheck for `install.sh` and `tests/*.sh`: `docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:stable -S warning install.sh tests/*.sh`
+- If native tools are missing, run these checks with Docker and record the results separately.
+  - Run ShellCheck with `docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:stable -S warning install.sh tests/*.sh .agents/skills/verify-dotfiles/scripts/verify.sh`
   - Parse `shell/Microsoft.PowerShell_profile.ps1` and expect `0`: `docker run --rm --platform linux/amd64 -v "$PWD:/repo:ro" mcr.microsoft.com/powershell:latest pwsh -NoProfile -Command '$t=$null;$e=$null;[void][System.Management.Automation.Language.Parser]::ParseFile("/repo/shell/Microsoft.PowerShell_profile.ps1",[ref]$t,[ref]$e);$e.Count'`
 - `.agents/skills/verify-dotfiles/scripts/verify.sh all` runs all of the above natively (skipping missing tools) and saves evidence under `/tmp/dotfiles-verify/`. Project skills live in `.agents/skills/`, which Codex reads. Claude Code reads only `.claude/skills/`, so each skill also has a relative symlink there (`ln -s ../../.agents/skills/<name> .claude/skills/<name>`). A new skill needs both.
 

@@ -24,5 +24,6 @@ DIAG-04	doctor	Check only a regular signers file at an absolute path after Git e
 DIAG-05	doctor	Report linked parents and redirected signing files without printing their destinations.
 CLOUD-01	claude_cloud_setup	Preserve previous cloud settings, instructions and unrelated fields.
 VERIFY-01	verify	Run verification in the intended checkout even when Git exports a different worktree.
+VERIFY-02	verify	Report incomplete strict verification on any skipped check in the requested scope and keep the reasons.
 PLUGIN-01	install	Keep the calling Git repository and index out of installation.
 PLUGIN-02	install	Verify the pinned revision and tracked startup script before publishing a new plugin.
