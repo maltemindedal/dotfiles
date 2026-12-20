@@ -71,7 +71,8 @@ for file in "$HOME/.ssh/allowed_signers" "$HOME/.gitconfig.local"; do
     fail "Expected a regular file at $file"
 done
 if [ -f "$HOME/.gitconfig.local" ]; then
-  git config -f "$HOME/.gitconfig.local" -l >/dev/null
+  git config -f "$HOME/.gitconfig.local" --includes -l >/dev/null ||
+    fail "Could not read ~/.gitconfig.local and its includes."
 fi
 
 link() {
@@ -249,9 +250,10 @@ else
 fi
 
 LOCAL="$HOME/.gitconfig.local"
-if git config -f "$LOCAL" --get gpg.ssh.allowedSignersFile >/dev/null; then
+if git config -f "$LOCAL" --includes --get gpg.ssh.allowedSignersFile >/dev/null; then
   printf '%-45s <- gpg.ssh.allowedSignersFile (kept)\n' "$LOCAL"
 else
+  [ "$?" -eq 1 ] || fail "Could not check gpg.ssh.allowedSignersFile in $LOCAL"
   # shellcheck disable=SC2088  # git expands ~/ in this path itself
   git config -f "$LOCAL" gpg.ssh.allowedSignersFile '~/.ssh/allowed_signers'
   printf '%-45s <- gpg.ssh.allowedSignersFile (set)\n' "$LOCAL"

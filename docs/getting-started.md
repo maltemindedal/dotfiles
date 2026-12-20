@@ -148,7 +148,7 @@ printf '%s namespaces="git" %s\n' "$(git config -f git/.gitconfig user.email)" \
   "$(git config -f git/.gitconfig user.signingkey | sed 's/^key:://')"
 ```
 
-That command prints the signer line. `install.sh` appends it to `~/.ssh/allowed_signers` when that file lacks the identical line, and keeps every other line, so add the line by hand only if you skip the script. `git log --show-signature` reads that file through `gpg.ssh.allowedSignersFile`, which `install.sh` sets in `~/.gitconfig.local` when it is unset:
+That command prints the signer line. `install.sh` appends it to `~/.ssh/allowed_signers` when that file lacks the identical line, and keeps every other line, so add the line by hand only if you skip the script. `git log --show-signature` reads that file through `gpg.ssh.allowedSignersFile`, which `install.sh` sets only if `~/.gitconfig.local` and its active includes leave it unset. An invalid included file stops installation before any settings or links change. Check conditional includes in each relevant repository before installing. The installer only sees conditions active where you run it. To set the default manually when the key is absent, run the following command.
 
 ```sh
 git config --file ~/.gitconfig.local gpg.ssh.allowedSignersFile '~/.ssh/allowed_signers'

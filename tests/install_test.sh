@@ -31,6 +31,9 @@ if [ -n "${GIT_DIR-}${GIT_WORK_TREE-}${GIT_INDEX_FILE-}${GIT_COMMON_DIR-}${GIT_O
   echo "unexpected caller context" >> "$STUB_LOG"
   exit 1
 fi
+case "$HOME:$*" in
+  */lookup-error:*" --get gpg.ssh.allowedSignersFile") exit 128 ;;
+esac
 [ "$1" = config ] && exec "$REAL_GIT" "$@"
 [ "$1" = -C ] || exit 1
 dir=$2
@@ -270,6 +273,25 @@ H=$(new_home unsafe)
 mkdir "$H/.ssh"
 ln -s "$H/other" "$H/.ssh/allowed_signers"
 refuse "HOME-01: signer symlink"
+
+# An included value is just as much a local override as a direct one.
+H=$(new_home included-signers)
+printf '%s\n' '[include]' '    path = host.inc' > "$H/.gitconfig.local"
+printf '%s\n' '[gpg "ssh"]' '    allowedSignersFile = /custom/signers' > "$H/host.inc"
+cp "$H/.gitconfig.local" "$H.local"
+check "GIT-03: installs with an included signers path" run_install "$H"
+check "GIT-03: preserves the local file byte for byte" cmp -s "$H/.gitconfig.local" "$H.local"
+check "GIT-03: keeps the effective signers path" \
+  test "$(real_git "$H" config --global --includes --get gpg.ssh.allowedSignersFile)" = /custom/signers
+H=$(new_home broken-include)
+printf '%s\n' '[include]' '    path = host.inc' > "$H/.gitconfig.local"
+echo '[broken' > "$H/host.inc"
+refuse "GIT-03: invalid included config"
+H=$(new_home lookup-error)
+printf '%s\n' '[gpg "ssh"]' '    allowedSignersFile = /custom/signers' > "$H/.gitconfig.local"
+cp "$H/.gitconfig.local" "$H.local"
+check "GIT-03: stops on a failed lookup" status_is 1 run_install "$H"
+check "GIT-03: a failed lookup cannot reset an override" cmp -s "$H/.gitconfig.local" "$H.local"
 
 # --- SSH signing setup keeps what is already there ---
 H=$(new_home signers)
