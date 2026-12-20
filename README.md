@@ -29,7 +29,7 @@ exec zsh
 
 First copies of Codex and Cursor settings use private staging files and require hard links on the destination filesystem. The installer clears inherited Git repository variables before making changes. It checks both signing files before changing settings and again before writing. A read error stops installation. It checks the pinned revision and tracked zsh scripts before moving each new plugin into place. It leaves existing plugin clones alone and warns about revision or script drift. Close Codex and Cursor before installing. Existing settings that differ from the tracked files need Python 3.9+ with `tomllib` (Python 3.11+) or `tomli` for Codex and `jq` for Cursor. The installer refuses ambiguous input and checks both planned merges before changing links. It updates just the Codex limit and named Cursor fields, keeping other nested fields. A missing `jq` skips the Cursor merge with a warning.
 
-Review [Claude](claude/settings.json) and [Cursor](cursor/cli-config.json) before first use. Both configurations disable their sandbox. Replacing local Claude settings or changing existing Cursor policy requires `--apply-policy`. It can clear a local deny list. See [recovery and policy review](docs/getting-started.md#recovery-and-policy-review).
+Review [Claude](claude/settings.json) and [Cursor](cursor/cli-config.json) before first use. Both configurations disable their sandbox. Replacing local Claude settings or changing existing Cursor policy requires `--apply-policy`. The installer rechecks link parents and Claude settings before replacement. The policy switch can clear a local deny list. See [recovery and policy review](docs/getting-started.md#recovery-and-policy-review).
 
 ### Windows
 

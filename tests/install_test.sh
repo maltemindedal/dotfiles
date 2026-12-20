@@ -497,6 +497,33 @@ check "HOME-02: exact Cursor copy after retry" cmp -s "$REPO/cursor/cli-config.j
 check "HOME-02: private copy" test "$(ls -l "$H/.cursor/cli-config.json" | cut -c1-10)" = -rw-------
 check "HOME-02: retry preserves original link" test -L "$H"/.cursor/cli-config.json.*.bak
 
+# Change later destinations while the installer creates earlier links.
+mkdir "$TMP/link-stubs"
+cat > "$TMP/link-stubs/ln" <<'STUB'
+#!/bin/sh
+case "$HOME:$*" in
+  */late-policy:*"/.gitignore_global") echo local > "$HOME/.claude/settings.json" ;;
+  */late-parent:*"/.zshrc") /bin/ln -s "$HOME/other" "$HOME/.config" ;;
+esac
+exec /bin/ln "$@"
+STUB
+chmod +x "$TMP/link-stubs/ln"
+BIN="$TMP/link-stubs:$TMP/stubs"
+H=$(new_home late-policy)
+check "AUTH-02: stop for a new Claude policy" status_is 1 run_install "$H"
+check "AUTH-02: leave the new policy in place" files_are local "$H/.claude/settings.json"
+check "AUTH-02: report the approval switch" grep -q -- '--apply-policy' "$H.err"
+H=$(new_home late-parent)
+mkdir "$H/other"
+check "AUTH-02: reject a new parent link" status_is 1 run_install "$H"
+check "AUTH-02: leave its destination empty" empty_dir "$H/other"
+BIN="$TMP/stubs"
+H=$(new_home newline-policy)
+mkdir "$H/.claude"
+ln -s "$REPO/claude/settings.json
+" "$H/.claude/settings.json"
+refuse "AUTH-02: trailing newline changes the Claude link"
+
 # --- Existing symlinks are replaced ---
 H=$(new_home relink)
 mkdir -p "$H/.config"

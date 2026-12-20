@@ -111,21 +111,33 @@ $SIGNER"
 }
 check_signing
 
+link_matches() {
+  [ -L "$2" ] || return 1
+  # The sentinel keeps trailing newlines in the target through substitution.
+  target=$(readlink -n "$2" && printf .) || fail "Could not read link at $2"
+  [ "$target" = "$REPO/$1." ]
+}
+
 link() {
-  if [ "$PHASE" = check ]; then
-    [ -e "$REPO/$1" ] || fail "Missing source $1"
+  [ -e "$REPO/$1" ] || fail "Missing source $1"
+  parents "$2"
+  if [ "$PHASE" != check ]; then
+    mkdir -p "$(dirname "$2")"
     parents "$2"
-    if [ "$1" = claude/settings.json ] && [ "$POLICY" != yes ] &&
-       { [ -e "$2" ] || [ -L "$2" ]; } && [ "$(readlink "$2" || true)" != "$REPO/$1" ]; then
+  fi
+  action=create
+  if link_matches "$1" "$2"; then
+    action=keep
+  elif [ -e "$2" ] || [ -L "$2" ]; then
+    if [ "$1" = claude/settings.json ] && [ "$POLICY" != yes ]; then
       fail "Review Claude settings before replacing $2 with --apply-policy."
     fi
-    return
+    action=replace
   fi
-  mkdir -p "$(dirname "$2")"
-  if [ ! -L "$2" ] || [ "$(readlink "$2")" != "$REPO/$1" ]; then
-    if [ -e "$2" ] || [ -L "$2" ]; then backup "$2"; fi
-    ln -s "$REPO/$1" "$2"
-  fi
+  if [ "$PHASE" = check ]; then return; fi
+
+  if [ "$action" = replace ]; then backup "$2"; fi
+  if [ "$action" != keep ]; then ln -s "$REPO/$1" "$2"; fi
   printf '%-45s -> %s\n' "$2" "$1"
 }
 
