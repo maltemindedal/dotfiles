@@ -123,6 +123,38 @@ if failures:
 print("ok   DIAG-04: only a regular signers file at an absolute path can pass")
 PYTEST
 
+# The installer refuses linked parents and linked signing files even if
+# the redirected files have exactly the expected contents.
+for name in .claude .cursor .ssh; do
+  mv "$HOME/$name" "$TMP/private-$name"
+  ln -s "$TMP/private-$name" "$HOME/$name"
+done
+if "$doctor" doctor > "$TMP/parents" 2>&1 ||
+   ! grep -q '^WARN ~/.claude/settings.json' "$TMP/parents" ||
+   ! grep -q '^WARN Cursor settings' "$TMP/parents" ||
+   ! grep -q '^WARN Git SSH' "$TMP/parents" ||
+   grep -q 'private-' "$TMP/parents"; then
+  echo "FAIL DIAG-05: linked parents should warn without printing their destinations"
+  exit 1
+fi
+for name in .claude .cursor .ssh; do
+  mv "$HOME/$name" "$TMP/link-$name"
+  mv "$TMP/private-$name" "$HOME/$name"
+done
+for name in .ssh/allowed_signers .gitconfig.local; do
+  mv "$HOME/$name" "$TMP/private-override"
+  ln -s "$TMP/private-override" "$HOME/$name"
+  if "$doctor" doctor > "$TMP/signing-link" 2>&1 ||
+     ! grep -q '^WARN Git SSH' "$TMP/signing-link" ||
+     grep -q 'private-override' "$TMP/signing-link"; then
+    echo "FAIL DIAG-05: linked $name should warn without printing its destination"
+    exit 1
+  fi
+  mv "$HOME/$name" "$TMP/link-$(basename "$name")"
+  mv "$TMP/private-override" "$HOME/$name"
+done
+echo "ok   DIAG-05: managed links, settings and signing files reject redirected paths"
+
 # Change only the formatting of a real declaration and remove its link.
 cp "$root/install.sh" "$TMP/original"
 mv "$HOME/.zprofile" "$TMP/profile-link"

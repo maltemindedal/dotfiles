@@ -20,6 +20,7 @@ DIAG-01	doctor	Report drift without repair or private values.
 DIAG-02	doctor	Check the installed checkout independently of the caller and omit local filenames.
 DIAG-03	doctor	Check the complete installer link block or report an incomplete check.
 DIAG-04	doctor	Check only a regular signers file at an absolute path after Git expansion.
+DIAG-05	doctor	Report linked parents and redirected signing files without printing their destinations.
 CLOUD-01	claude_cloud_setup	Preserve previous cloud settings, instructions and unrelated fields.
 VERIFY-01	verify	Run verification in the intended checkout even when Git exports a different worktree.
 PLUGIN-01	install	Keep the calling Git repository and index out of installation.
