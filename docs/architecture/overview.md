@@ -67,6 +67,8 @@ AGENTS.md                             guidelines for agents working in this repo
 
 **Startup time.** `compinit` performs its security check, and looks for new completion functions, at most once a day. The completion dump is then compiled with `zcompile`, which cut startup by about a quarter (12 ms) in a Linux benchmark. The default Node version goes on `PATH` directly, and a wrapper function loads nvm itself on first use, which saves about 0.5 seconds per shell start. Homebrew's `shellenv` command runs from `.zprofile` once per login instead of from `.zshrc` for every interactive shell.
 
+**Shell snapshots.** Claude Code sources `.zshrc` without a terminal editor. Keep `PATH`, lazy nvm and `~/.zshrc.local` available there. Only interactive shells build the completion dump, bind keys, initialise fzf and zoxide, load ZLE plugins or start Starship. This keeps editor hooks and prompt code out of the snapshot.
+
 **Load order.** Plugins wrap ZLE widgets, so they load after `compinit`, fzf, and zoxide. Autosuggestions load before syntax highlighting, and Starship loads last. `~/.zshrc.local` loads before the plugins.
 
 **Starship without a Nerd Font.** `starship.toml` is Starship's "plain-text-symbols" preset, pinned at `tests/fixtures/starship-plain-text-symbols.toml`, so the prompt renders with any monospace font. Below a marker line it adds text symbols for the `claude_cost` and `claude_model` modules, which the preset does not cover and which default to emoji. `tests/starship_test.sh` rejects any other change.
