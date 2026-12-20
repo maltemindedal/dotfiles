@@ -132,23 +132,26 @@ def snapshot(path):
 
 def publish(path, original, data, stamp):
     info, before = original
-    staged = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
-    candidate = Path(staged.name)
-    try:
-        with staged:
-            staged.write(data)
-            os.fchmod(staged.fileno(), stat.S_IMODE(info.st_mode))
+    # Keep incomplete writes out of both the live path and the backup list.
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix=".dotfiles-") as work:
+        candidate = Path(work) / "new"
+        saved = Path(work) / "before"
+        candidate.write_bytes(data)
+        saved.write_bytes(before)
+        saved.chmod(0o600)
+        if candidate.read_bytes() != data or saved.read_bytes() != before:
+            reject("staging verification failed")
+        candidate.chmod(stat.S_IMODE(info.st_mode))
+
         suffix = 0
         while True:
             extra = f".{suffix}" if suffix else ""
             backup = path.with_name(f"{path.name}.{stamp}{extra}.bak")
             try:
-                fd = os.open(backup, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                os.link(saved, backup)
                 break
             except FileExistsError:
                 suffix += 1
-        with os.fdopen(fd, "wb") as saved:
-            saved.write(before)
         if backup.read_bytes() != before:
             reject("backup verification failed")
         print(f"backed up {path} to {backup}", flush=True)
@@ -161,8 +164,6 @@ def publish(path, original, data, stamp):
         if path.read_bytes() != data:
             reject("publication verification failed")
         print(f"{path!s:45} <- merged")
-    finally:
-        candidate.unlink(missing_ok=True)
 
 
 def main(stamp, approved, *files):
