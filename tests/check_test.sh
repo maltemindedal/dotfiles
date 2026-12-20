@@ -7,7 +7,12 @@ trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/repo/tests" "$TMP/bin"
 cp "$REPO/tests/check.sh" "$TMP/repo/tests/check.sh"
 printf '#!/bin/sh\nexit 0\n' > "$TMP/bin/zsh"
-cp "$TMP/bin/zsh" "$TMP/bin/git"
+cat > "$TMP/bin/git" <<'STUB'
+#!/bin/sh
+if [ "$*" = "rev-parse --local-env-vars" ]; then
+  printf '%s\n' GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+fi
+STUB
 chmod +x "$TMP/bin/"*
 printf 'exit 0\n' > "$TMP/repo/tests/lint.sh"
 cat > "$TMP/repo/tests/a_test.sh" <<'CASE'
@@ -40,6 +45,15 @@ run_gate() {
   (cd "$TMP" && env PATH="$TMP/bin:/usr/bin:/bin" DOTFILES_TEST_JOBS="$1" PROBE="$2" \
     sh "$TMP/repo/tests/check.sh") > "$TMP/out" 2>&1
 }
+# Simulate a parent hook that supplies its own worktree and index.
+cat > "$TMP/repo/tests/context_test.sh" <<'CASE'
+test -z "${GIT_DIR-}${GIT_WORK_TREE-}${GIT_INDEX_FILE-}"
+CASE
+hook_gate() (
+  export GIT_DIR="$TMP/caller/.git" GIT_WORK_TREE="$TMP/caller" GIT_INDEX_FILE="$TMP/caller/index"
+  run_gate 1 0
+)
+check hook_gate
 check run_gate "" 1
 check run_gate 2 1
 check run_gate 4 1

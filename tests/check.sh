@@ -8,6 +8,14 @@
 set -eu
 
 CDPATH='' cd -- "$(dirname -- "$0")/.."
+# Hooks export repository paths and an index that can override even git -C.
+git_vars=$(git rev-parse --local-env-vars) || exit 1
+while IFS= read -r name; do
+  case $name in GIT_*) unset "$name" ;; esac
+done <<EOF
+$git_vars
+EOF
+
 # Each suite owns its temporary HOME. Bound concurrency and give every check its
 # own log; collect in launch order so diagnostics stay readable and repeatable.
 JOBS=${DOTFILES_TEST_JOBS:-4}
