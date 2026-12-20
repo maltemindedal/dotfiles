@@ -138,7 +138,45 @@ merge toml codex/config.toml      "$HOME/.codex/config.toml" "$COPY_TOML"
 merge json cursor/cli-config.json "$HOME/.cursor/cli-config.json" "$COPY_JSON"
 }
 
+PLUGINS="$HOME/.zsh/plugins"
+plugin() {
+  dir="$PLUGINS/$1"
+  url="https://github.com/zsh-users/$1"
+  if [ "$PHASE" = check ]; then
+    parents "$dir"
+    if [ -e "$dir" ] || [ -L "$dir" ]; then
+      [ -f "$dir/$1.zsh" ] || fail "Missing $dir/$1.zsh. Check the existing directory."
+    fi
+    return
+  fi
+  if [ -d "$dir" ]; then
+    echo "plugin $1 already present"
+    if [ ! -d "$dir/.git" ] || [ "$(git -C "$dir" rev-parse HEAD)" != "$2" ] ||
+       ! git -C "$dir" diff --quiet HEAD -- '*.zsh'; then
+      echo "Review local plugin $1 against $2. Left it unchanged." >&2
+    fi
+    return
+  fi
+  mkdir -p "$PLUGINS"
+  # Fetch privately so an interrupted download never becomes a startup script.
+  stage=$(mktemp -d "$PLUGINS/.$1.XXXXXXXX")
+  echo "Preparing $1 at $2 in $stage"
+  git -C "$stage" init -q
+  git -C "$stage" remote add origin "$url"
+  git -C "$stage" fetch --quiet --depth 1 origin "$2"
+  git -C "$stage" checkout -q --detach "$2"
+  [ -f "$stage/$1.zsh" ] || fail "Missing $1.zsh in $stage"
+  if [ -e "$dir" ] || [ -L "$dir" ]; then fail "Plugin appeared at $dir"; fi
+  mv "$stage" "$dir"
+}
+
+plugins() {
+  plugin zsh-autosuggestions 85919cd1ffa7d2d5412f6d3fe437ebdbeeec4fc5
+  plugin zsh-syntax-highlighting 0bfcb582e71d3abe604ce67bc0fe5a21f377507e
+}
+
 PHASE=check
+plugins
 COPY_TOML='' COPY_JSON='' TOML='' JSON='' SKIPPED=''
 links
 settings
@@ -182,15 +220,7 @@ if [ ! -f "$HOME/.ssh/id_ed25519_git" ]; then
   echo "No signing key at ~/.ssh/id_ed25519_git, so git cannot sign commits. Restore the private key there, then run: chmod 600 ~/.ssh/id_ed25519_git && /usr/bin/ssh-add --apple-use-keychain ~/.ssh/id_ed25519_git" >&2
 fi
 
-PLUGINS="$HOME/.zsh/plugins"
-mkdir -p "$PLUGINS"
-for p in zsh-autosuggestions zsh-syntax-highlighting; do
-  if [ -d "$PLUGINS/$p" ]; then
-    echo "plugin $p already present"
-  else
-    git clone --depth 1 "https://github.com/zsh-users/$p" "$PLUGINS/$p"
-  fi
-done
+plugins
 
 if [ -n "$TOOLS" ]; then
   if command -v brew >/dev/null; then

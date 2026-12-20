@@ -18,16 +18,23 @@ check() { # check <description> <command...>
   if "$@"; then pass "$desc"; else fail "$desc"; fi
 }
 
-# Stubs. `git clone ... <dir>` creates <dir>/<name>.zsh, `git config` runs the
-# real git, `brew --prefix` prints $HOME/homebrew; both log their arguments.
+# Only config reads and writes reach real Git. Plugin fetches stay local.
 mkdir "$TMP/stubs" "$TMP/stubs-nobrew"
 cat > "$TMP/stubs/git" <<'EOF'
 #!/bin/sh
 echo "git $*" >> "$STUB_LOG"
 [ "$1" = config ] && exec "$REAL_GIT" "$@"
-[ "$1" = clone ] || exit 1
-for dir; do :; done
-mkdir -p "$dir" && : > "$dir/$(basename "$dir").zsh"
+[ "$1" = -C ] || exit 1
+dir=$2
+case $3 in
+  init) mkdir "$dir/.git" ;;
+  remote) echo "${6##*/}" > "$dir/.git/name" ;;
+  fetch) echo "$8" > "$dir/.git/revision" ;;
+  checkout) : > "$dir/$(cat "$dir/.git/name").zsh" ;;
+  rev-parse) cat "$dir/.git/revision" ;;
+  diff) exit 0 ;;
+  *) exit 1 ;;
+esac
 EOF
 cat > "$TMP/stubs/brew" <<'EOF'
 #!/bin/sh
@@ -86,10 +93,14 @@ NO_KEY='No signing key at ~/.ssh/id_ed25519_git, so git cannot sign commits. Res
 H=$(new_home fresh)
 check "fresh: exits 0" run_install "$H"
 check "fresh: links all twelve targets into the repo" links_ok "$H"
-check "fresh: clones zsh-autosuggestions" \
-  grep -qx "git clone --depth 1 https://github.com/zsh-users/zsh-autosuggestions $H/.zsh/plugins/zsh-autosuggestions" "$H.log"
-check "fresh: clones zsh-syntax-highlighting" \
-  grep -qx "git clone --depth 1 https://github.com/zsh-users/zsh-syntax-highlighting $H/.zsh/plugins/zsh-syntax-highlighting" "$H.log"
+for name in zsh-autosuggestions zsh-syntax-highlighting; do
+  pin=$(awk -v name="$name" '$1 == "plugin" && $2 == name {print $3}' "$INSTALL")
+  check "fresh: full revision for $name" test "${#pin}" = 40
+  check "fresh: fetches $name from upstream" grep -qF "remote add origin https://github.com/zsh-users/$name" "$H.log"
+  check "fresh: fetches the pinned $name" files_are "$pin" "$H/.zsh/plugins/$name/.git/revision"
+  check "fresh: checks out the pinned $name" grep -qF "checkout -q --detach $pin" "$H.log"
+  check "fresh: publishes $name" test -f "$H/.zsh/plugins/$name/$name.zsh"
+done
 check "fresh: does not run brew" [ "$(count '^brew' "$H.log")" -eq 0 ]
 check "fresh: prints one line per link" [ "$(count ' -> ' "$H.out")" -eq 12 ]
 check "fresh: on stderr, only the missing signing key notice" [ "$(cat "$H.err")" = "$NO_KEY" ]
@@ -119,13 +130,18 @@ rm -rf "$H/repo"
 cp "$H/.gitconfig.local" "$H.local"
 check "rerun: exits 0" run_install "$H"
 check "rerun: links unchanged" links_ok "$H"
-check "rerun: does not clone again" [ "$(count '^git clone' "$H.log")" -eq 2 ]
+check "rerun: does not fetch again" [ "$(count ' fetch --quiet' "$H.log")" -eq 2 ]
 check "rerun: reports plugins already present" [ "$(count 'already present' "$H.out")" -eq 2 ]
 check "rerun: leaves the copied Codex and Cursor configs up to date" [ "$(count '(up to date)$' "$H.out")" -eq 2 ]
 check "rerun: makes no backups" [ "$(count 'backed up' "$H.out")" -eq 0 ]
 check "rerun: adds no second signer" [ "$(cat "$H/.ssh/allowed_signers")" = "$SIGNER" ]
 check "rerun: keeps allowedSignersFile" grep -q 'gpg.ssh.allowedSignersFile (kept)$' "$H.out"
 check "rerun: leaves ~/.gitconfig.local byte-identical" cmp -s "$H/.gitconfig.local" "$H.local"
+
+echo custom > "$H/.zsh/plugins/zsh-autosuggestions/.git/revision"
+check "plugins: keeps a custom revision" run_install "$H"
+check "plugins: reports drift" grep -q 'Review local plugin zsh-autosuggestions' "$H.err"
+check "plugins: never resets an existing clone" files_are custom "$H/.zsh/plugins/zsh-autosuggestions/.git/revision"
 
 parser=no
 if env -i HOME="$H" PATH="$BIN:$SYS" python3 -c 'import importlib.util as u
@@ -202,6 +218,9 @@ if [ "$parser" = no ]; then
 fi
 echo 'broken = [' > "$H/.codex/config.toml"
 refuse "CFG-02: invalid TOML"
+H=$(new_home partial-plugin)
+mkdir -p "$H/.zsh/plugins/zsh-autosuggestions"
+refuse "plugins: missing startup file"
 H=$(new_home locked)
 mkdir "$H/.dotfiles-install.lock"
 refuse "HOME-01: second installer"
@@ -310,7 +329,7 @@ fi
 # holds only the commands install.sh needs, and no jq.
 cp "$REPO/codex/config.toml" "$FIX/codex/config.toml"
 mkdir "$TMP/stubs-nojq"
-for c in sh rmdir readlink dirname basename date mkdir mv ln cp cmp awk rm chmod grep tail mktemp; do ln -s "$(command -v "$c")" "$TMP/stubs-nojq/$c"; done
+for c in sh cat rmdir readlink dirname basename date mkdir mv ln cp cmp awk rm chmod grep tail mktemp; do ln -s "$(command -v "$c")" "$TMP/stubs-nojq/$c"; done
 cp "$TMP/stubs/git" "$TMP/stubs-nojq/git"
 H=$(new_home nojq)
 mkdir -p "$H/.cursor"

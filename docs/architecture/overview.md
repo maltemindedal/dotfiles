@@ -61,6 +61,8 @@ AGENTS.md                             guidelines for agents working in this repo
 
 **Diagnostics and verification.** `dotfiles doctor` reads the link list from the installer and compares parsed settings using the same ownership boundaries as installation. It runs the shell snapshot with a temporary home and a stub for SSH key loading. It leaves local preferences alone. The verification skill uses a separate temporary directory per run because parallel agents can start within the same second.
 
+**Plugin revisions.** Shell startup executes both plugin scripts. Pin fresh installations to the upstream revisions used on the reference Mac. A rerun warns about revision or tracked zsh script drift. It never resets an existing clone. Review upstream changes before changing a pin. This keeps first installs repeatable without forcing an update on another machine.
+
 **Optional dependencies.** `.zshrc` checks for optional tools before it runs their setup code, and it checks for plugin files with `[ -f … ]`. The shell works on macOS without those tools. It exports the `FZF_*_COMMAND` variables only when `fd` exists because empty values disable the fzf widgets.
 
 **Startup time.** `compinit` performs its security check, and looks for new completion functions, at most once a day. The completion dump is then compiled with `zcompile`, which cut startup by about a quarter (12 ms) in a Linux benchmark. The default Node version goes on `PATH` directly, and a wrapper function loads nvm itself on first use, which saves about 0.5 seconds per shell start. Homebrew's `shellenv` command runs from `.zprofile` once per login instead of from `.zshrc` for every interactive shell.

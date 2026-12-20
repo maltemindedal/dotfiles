@@ -76,11 +76,27 @@ The installer validates both planned edits before publishing either. It saves ea
 
 `shell/.zshrc` sources two plugins from `~/.zsh/plugins/` if they exist:
 
+For a new installation, use the revisions in `install.sh`. The installer fetches each commit into a private staging directory and checks for its startup script before publishing it. On failure, inspect the reported staging path. Existing installations stay in place, including local changes. An incomplete plugin directory stops the install. Review any drift warning before starting a new shell.
+
+For manual setup, start with both destinations absent. Run the following in a subshell from the checkout.
+
 ```sh
-mkdir -p ~/.zsh/plugins
-git clone https://github.com/zsh-users/zsh-autosuggestions ~/.zsh/plugins/zsh-autosuggestions
-git clone https://github.com/zsh-users/zsh-syntax-highlighting ~/.zsh/plugins/zsh-syntax-highlighting
+(
+  set -eu
+  mkdir -p ~/.zsh/plugins
+  for name in zsh-autosuggestions zsh-syntax-highlighting; do
+    dir="$HOME/.zsh/plugins/$name"
+    pin=$(awk -v name="$name" '$1 == "plugin" && $2 == name {print $3}' install.sh)
+    mkdir "$dir"
+    git -C "$dir" init -q
+    git -C "$dir" remote add origin "https://github.com/zsh-users/$name"
+    git -C "$dir" fetch --depth 1 origin "$pin"
+    git -C "$dir" checkout -q --detach "$pin"
+  done
+)
 ```
+
+To update an existing plugin, review the upstream changes and the local working tree first. Preserve the old directory under an unused name and rerun the installer from the stable checkout. Do not discard local changes.
 
 ## 4. Install the optional tools
 
