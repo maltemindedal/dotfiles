@@ -22,6 +22,16 @@ for arg in "$@"; do
   esac
 done
 
+# A calling hook can redirect even git -C to a different worktree or index.
+# Discover and clear its repository context before changing the home.
+# The old ~/.gitconfig may be invalid until the installer backs it up.
+git_vars=$(GIT_CONFIG_GLOBAL=/dev/null git rev-parse --local-env-vars) || exit 1
+while IFS= read -r name; do
+  case $name in GIT_*) unset "$name" ;; esac
+done <<EOF
+$git_vars
+EOF
+
 REPO="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
 STAMP="$(date +%Y%m%d%H%M%S)"
 
@@ -163,6 +173,14 @@ merge json cursor/cli-config.json "$HOME/.cursor/cli-config.json" "$COPY_JSON"
 }
 
 PLUGINS="$HOME/.zsh/plugins"
+plugin_matches() { # <directory> <name> <revision>
+  [ -d "$1/.git" ] &&
+    [ -f "$1/$2.zsh" ] && [ ! -L "$1/$2.zsh" ] && [ -s "$1/$2.zsh" ] &&
+    [ "$(git -C "$1" rev-parse --verify HEAD)" = "$3" ] &&
+    git -C "$1" ls-files --error-unmatch -- "$2.zsh" >/dev/null 2>&1 &&
+    git -C "$1" diff --quiet HEAD -- '*.zsh'
+}
+
 plugin() {
   dir="$PLUGINS/$1"
   url="https://github.com/zsh-users/$1"
@@ -175,8 +193,7 @@ plugin() {
   fi
   if [ -d "$dir" ]; then
     echo "plugin $1 already present"
-    if [ ! -d "$dir/.git" ] || [ "$(git -C "$dir" rev-parse HEAD)" != "$2" ] ||
-       ! git -C "$dir" diff --quiet HEAD -- '*.zsh'; then
+    if ! plugin_matches "$dir" "$1" "$2"; then
       echo "Review local plugin $1 against $2. Left it unchanged." >&2
     fi
     return
@@ -189,7 +206,7 @@ plugin() {
   git -C "$stage" remote add origin "$url"
   git -C "$stage" fetch --quiet --depth 1 origin "$2"
   git -C "$stage" checkout -q --detach "$2"
-  [ -f "$stage/$1.zsh" ] || fail "Missing $1.zsh in $stage"
+  plugin_matches "$stage" "$1" "$2" || fail "Could not verify $1 at $2 in $stage"
   if [ -e "$dir" ] || [ -L "$dir" ]; then fail "Plugin appeared at $dir"; fi
   mv "$stage" "$dir"
 }

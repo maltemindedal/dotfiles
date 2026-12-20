@@ -18,11 +18,19 @@ check() { # check <description> <command...>
   if "$@"; then pass "$desc"; else fail "$desc"; fi
 }
 
-# Only config reads and writes reach real Git. Plugin fetches stay local.
+# Only environment discovery and config operations reach Git. Plugin operations use stubs.
 mkdir "$TMP/stubs" "$TMP/stubs-nobrew"
 cat > "$TMP/stubs/git" <<'EOF'
 #!/bin/sh
 echo "git $*" >> "$STUB_LOG"
+if [ "$*" = "rev-parse --local-env-vars" ]; then
+  case $HOME in */no-context) exit 1 ;; esac
+  exec "$REAL_GIT" "$@"
+fi
+if [ -n "${GIT_DIR-}${GIT_WORK_TREE-}${GIT_INDEX_FILE-}${GIT_COMMON_DIR-}${GIT_OBJECT_DIRECTORY-}" ]; then
+  echo "unexpected caller context" >> "$STUB_LOG"
+  exit 1
+fi
 [ "$1" = config ] && exec "$REAL_GIT" "$@"
 [ "$1" = -C ] || exit 1
 dir=$2
@@ -30,9 +38,18 @@ case $3 in
   init) mkdir "$dir/.git" ;;
   remote) echo "${6##*/}" > "$dir/.git/name" ;;
   fetch) echo "$8" > "$dir/.git/revision" ;;
-  checkout) : > "$dir/$(cat "$dir/.git/name").zsh" ;;
+  checkout)
+    entry="$dir/$(cat "$dir/.git/name").zsh"
+    case $HOME in
+      */plugin-link) ln -s "$dir/.git/name" "$entry" ;;
+      */plugin-empty) : > "$entry" ;;
+      *) echo : > "$entry" ;;
+    esac
+    case $HOME in */plugin-wrong) echo other > "$dir/.git/revision" ;; esac
+    ;;
   rev-parse) cat "$dir/.git/revision" ;;
-  diff) exit 0 ;;
+  ls-files) case $HOME in */plugin-untracked) exit 1 ;; esac ;;
+  diff) case $HOME in */plugin-dirty) exit 1 ;; esac ;;
   *) exit 1 ;;
 esac
 EOF
@@ -89,6 +106,30 @@ only_owner_writes() { [ "$(ls -ld "$1" | cut -c6,9)" = -- ]; } # no group or oth
 SIGNER='112257731+maltemindedal@users.noreply.github.com namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFA3pXNX8+eytg4LDUun+1i1tXJ8e5LFNgbk+MSa+lHs'
 NO_KEY='No signing key at ~/.ssh/id_ed25519_git, so git cannot sign commits. Restore the private key there, then run: chmod 600 ~/.ssh/id_ed25519_git && /usr/bin/ssh-add --apple-use-keychain ~/.ssh/id_ed25519_git'
 
+# A calling Git hook must not redirect plugin operations or config reads.
+hook_install() {
+  (cd "$TMP" && env -i HOME="$H" PATH="$BIN:$SYS" STUB_LOG="$H.log" REAL_GIT="$REAL_GIT" \
+    GIT_DIR="$TMP/caller/.git" GIT_WORK_TREE="$TMP/caller" GIT_COMMON_DIR="$TMP/caller/.git" \
+    GIT_INDEX_FILE="$TMP/caller/index" GIT_OBJECT_DIRECTORY="$TMP/caller/objects" \
+    sh "$INSTALL") > "$H.out" 2> "$H.err"
+}
+H=$(new_home hook)
+check "PLUGIN-01: install under inherited Git paths" hook_install
+check "PLUGIN-01: no Git operation inherits the caller's repository" test "$(count '^unexpected caller' "$H.log")" -eq 0
+check "PLUGIN-01: both plugins checked out" test "$(count ' checkout -q --detach ' "$H.log")" -eq 2
+H=$(new_home no-context)
+check "PLUGIN-01: stop if Git cannot report local variables" status_is 1 run_install "$H"
+check "PLUGIN-01: failed Git discovery preserves the home" empty_dir "$H"
+
+# A successful checkout command alone does not establish a usable plugin.
+for scenario in wrong dirty empty link untracked; do
+  H=$(new_home "plugin-$scenario")
+  check "PLUGIN-02: rejects the $scenario checkout" status_is 1 run_install "$H"
+  check "PLUGIN-02: reports the staging path ($scenario)" \
+    grep -q 'Could not verify zsh-autosuggestions.*in .*/\.zsh-autosuggestions\.' "$H.err"
+  check "PLUGIN-02: keeps the $scenario checkout out of shell startup" test ! -e "$H/.zsh/plugins/zsh-autosuggestions"
+done
+
 # --- Fresh install ---
 H=$(new_home fresh)
 check "fresh: exits 0" run_install "$H"
@@ -131,6 +172,7 @@ cp "$H/.gitconfig.local" "$H.local"
 check "rerun: exits 0" run_install "$H"
 check "rerun: links unchanged" links_ok "$H"
 check "rerun: does not fetch again" [ "$(count ' fetch --quiet' "$H.log")" -eq 2 ]
+check "PLUGIN-02: clean checkouts need no review" test "$(count 'Review local plugin' "$H.err")" -eq 0
 check "rerun: reports plugins already present" [ "$(count 'already present' "$H.out")" -eq 2 ]
 check "rerun: leaves the copied Codex and Cursor configs up to date" [ "$(count '(up to date)$' "$H.out")" -eq 2 ]
 check "rerun: makes no backups" [ "$(count 'backed up' "$H.out")" -eq 0 ]
