@@ -25,6 +25,7 @@ elif [ "${PROBE:-0}" = serial ]; then
 fi
 echo 'ok   hidden passing case'
 printf 'ok   \377hidden\n'
+echo 'NOTE optional preset differs'
 echo 'skip optional case'
 echo 'ok   optional tool: skipped, missing'
 CASE
@@ -46,9 +47,20 @@ cp "$TMP/out" "$TMP/parallel"
 check run_gate 1 serial
 check cmp "$TMP/parallel" "$TMP/out"
 check grep -qx 'all checks passed' "$TMP/out"
+check grep -qx '     NOTE optional preset differs' "$TMP/out"
 check grep -qx '     skip optional case' "$TMP/out"
 check grep -qx '     skip optional tool: missing' "$TMP/out"
 if grep -q 'hidden passing case' "$TMP/out"; then fails=$((fails + 1)); echo 'FAIL passing output leaked'; fi
+
+# A later successful command must not hide an explicit case failure.
+printf '%s\n' 'echo "FAIL first assertion"' 'echo "ok   later assertion"' > "$TMP/repo/tests/a_test.sh"
+if run_gate 2 0; then
+  echo 'FAIL ignored a reported failure in a zero-exit suite'; fails=$((fails + 1))
+else
+  check test "$?" -eq 1
+  check grep -qx '     FAIL first assertion' "$TMP/out"
+  check grep -qx '1 check(s) failed' "$TMP/out"
+fi
 
 printf 'echo "ok   hidden passing case"\necho "failure detail" >&2\nexit 1\n' > "$TMP/repo/tests/a_test.sh"
 printf 'exit 1\n' > "$TMP/repo/tests/b_test.sh"
@@ -70,4 +82,10 @@ for jobs in 0 -1 invalid 17; do
     check test "$?" -eq 2
   fi
 done
+# A failed preset command can emit valid-looking partial output.
+printf '%s\n' '#!/bin/sh' 'cat tests/fixtures/starship-plain-text-symbols.toml' 'exit 1' > "$TMP/bin/starship"
+chmod +x "$TMP/bin/starship"
+PATH="$TMP/bin:/usr/bin:/bin" sh "$REPO/tests/starship_test.sh" > "$TMP/preset"
+check grep -q '^skip .*starship preset' "$TMP/preset"
+
 [ "$fails" -eq 0 ]

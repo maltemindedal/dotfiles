@@ -126,6 +126,14 @@ if fixture_verify gate && grep -q '^RESULT: PASS with SKIP (gate)' "$TMP/gate.ou
 else
   fail "verify.sh: reports each skipped case in a successful gate"
 fi
+echo 'echo "NOTE preset differs"' > "$fixture/tests/example_test.sh"
+if fixture_verify gate && grep -qx '  NOTE preset differs' "$TMP/gate.out" &&
+  grep -qx 'RESULT: PASS (gate)' "$TMP/gate.out"; then
+  pass "verify.sh: surfaces notes without counting them as skips"
+else
+  fail "verify.sh: surfaces notes without counting them as skips"
+fi
+echo 'echo "skip missing jq"' >> "$fixture/tests/example_test.sh"
 echo 'exit 1' > "$fixture/tests/bad_test.sh"
 if fixture_verify gate || ! grep -qx 'RESULT: FAIL (gate)' "$TMP/gate.out"; then
   fail "verify.sh: a failing suite takes precedence over skips"

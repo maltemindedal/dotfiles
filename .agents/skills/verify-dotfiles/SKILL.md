@@ -14,7 +14,7 @@ Surface: shell config a user installs with `./install.sh` and then lives in. The
 The last line is `RESULT: PASS (<step>)` only when every check passed, `RESULT: PASS with SKIP (...)` when a tool was missing or a suite skipped a case, `RESULT: FAIL (...)` with exit 1 otherwise.
 
 - `doctor` (read-only): `sh`, `zsh`, `git` present (needed); shellcheck optional.
-- `gate`: `sh tests/check.sh` (zsh -n on `.zshrc` and `.zprofile`, both gitconfigs, every `tests/*_test.sh` suite, `tests/lint.sh`). Needs exit 0, `all checks passed`, no `FAIL` line. The summary repeats skipped cases from `gate.stdout`. Takes 10 s to 2 min.
+- `gate`: `sh tests/check.sh` (zsh -n on `.zshrc` and `.zprofile`, both gitconfigs, every `tests/*_test.sh` suite, `tests/lint.sh`). Needs exit 0, `all checks passed`, no `FAIL` line. The summary repeats notes and skipped cases from `gate.stdout`. Notes are informational. Takes 10 s to 2 min.
 - `lint`: `shellcheck -S warning install.sh tests/*.sh` and this helper. SKIP without shellcheck (`apt-get install shellcheck` or `brew install shellcheck`; AGENTS.md has a Docker form).
 - `install`: `install.sh --help` exits 0 with usage, an unknown flag exits 2 with usage on stderr. It never runs a real install: that would link into your `$HOME`.
 - `pwsh`: parses `shell/Microsoft.PowerShell_profile.ps1`, requires exit 0 and a parse error count of 0. SKIP without `pwsh`.

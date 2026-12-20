@@ -69,6 +69,7 @@ gate() {
   run gate sh tests/check.sh || FAILED=1
   expect "tests/check.sh exits 0" "$ART/gate.exit" "^0$"
   expect "tests/check.sh says all checks passed" "$ART/gate.stdout" "^all checks passed$"
+  sed -n 's/^[[:space:]]*NOTE /  NOTE /p' "$ART/gate.stdout" || FAILED=1
   local skips
   skips=$(sed -n 's/^[[:space:]]*skip /  SKIP /p' "$ART/gate.stdout")
   if [ -n "$skips" ]; then
