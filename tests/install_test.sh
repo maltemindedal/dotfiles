@@ -497,6 +497,66 @@ check "HOME-02: exact Cursor copy after retry" cmp -s "$REPO/cursor/cli-config.j
 check "HOME-02: private copy" test "$(ls -l "$H/.cursor/cli-config.json" | cut -c1-10)" = -rw-------
 check "HOME-02: retry preserves original link" test -L "$H"/.cursor/cli-config.json.*.bak
 
+# Change later destinations while the installer creates earlier links.
+mkdir "$TMP/link-stubs"
+cat > "$TMP/link-stubs/ln" <<'STUB'
+#!/bin/sh
+case "$HOME:$*" in
+  */late-policy:*"/.gitignore_global") echo local > "$HOME/.claude/settings.json" ;;
+  */late-parent:*"/.zshrc") /bin/ln -s "$HOME/other" "$HOME/.config" ;;
+  */link-fail-*:*"/.zshrc") exit 1 ;;
+  */link-missing:*"/.zshrc") exit 0 ;;
+  */link-race:*"/.zshrc") echo newer > "$HOME/.zshrc"; exit 1 ;;
+  */link-wrong:*"/.zshrc") exec /bin/ln -s other "$HOME/.zshrc" ;;
+esac
+exec /bin/ln "$@"
+STUB
+chmod +x "$TMP/link-stubs/ln"
+BIN="$TMP/link-stubs:$TMP/stubs"
+H=$(new_home late-policy)
+check "AUTH-02: stop for a new Claude policy" status_is 1 run_install "$H"
+check "AUTH-02: leave the new policy in place" files_are local "$H/.claude/settings.json"
+check "AUTH-02: report the approval switch" grep -q -- '--apply-policy' "$H.err"
+H=$(new_home late-parent)
+mkdir "$H/other"
+check "AUTH-02: reject a new parent link" status_is 1 run_install "$H"
+check "AUTH-02: leave its destination empty" empty_dir "$H/other"
+
+# A failed replacement should leave the old target usable when possible.
+for scenario in fail-file missing; do
+  H=$(new_home "link-$scenario")
+  echo original > "$H/.zshrc"
+  check "HOME-03: detect $scenario" status_is 1 run_install "$H"
+  check "HOME-03: restore the original after $scenario" files_are original "$H/.zshrc"
+  check "HOME-03: report recovery after $scenario" grep -q 'Restored .*\.zshrc' "$H.err"
+done
+H=$(new_home link-fail-directory)
+mkdir "$H/.zshrc"
+echo saved > "$H/.zshrc/inside"
+check "HOME-03: linking over a directory fails" status_is 1 run_install "$H"
+check "HOME-03: recover the entire directory" files_are saved "$H/.zshrc/inside"
+H=$(new_home link-fail-symlink)
+ln -s previous "$H/.zshrc"
+check "HOME-03: linking over a dangling link fails" status_is 1 run_install "$H"
+check "HOME-03: restore the dangling link itself" test "$(readlink "$H/.zshrc" || true)" = previous
+for scenario in race wrong; do
+  H=$(new_home "link-$scenario")
+  echo original > "$H/.zshrc"
+  check "HOME-03: stop on $scenario at the target" status_is 1 run_install "$H"
+  check "HOME-03: preserve backup after $scenario" files_are original "$H"/.zshrc.*.bak
+  if [ "$scenario" = race ]; then
+    check "HOME-03: preserve the new file" files_are newer "$H/.zshrc"
+  else
+    check "HOME-03: preserve the unexpected link" test "$(readlink "$H/.zshrc" || true)" = other
+  fi
+done
+BIN="$TMP/stubs"
+H=$(new_home newline-policy)
+mkdir "$H/.claude"
+ln -s "$REPO/claude/settings.json
+" "$H/.claude/settings.json"
+refuse "AUTH-02: trailing newline changes the Claude link"
+
 # --- Existing symlinks are replaced ---
 H=$(new_home relink)
 mkdir -p "$H/.config"

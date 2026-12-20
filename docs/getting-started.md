@@ -21,7 +21,7 @@ You can clone the repository anywhere. The rest of this tutorial uses `$PWD`, so
 
 ## 2. Link the shell, Git and agent config
 
-Before running the manual commands, move existing files, directories and links at the destinations aside. Skip links that already point at the right target. The installer backs up existing files and directories automatically. If a backup with the same timestamp exists, the installer tries `.1.bak`, `.2.bak` and so on. This also applies to merged settings.
+Before running the manual commands, move existing files, directories and links at the destinations aside. Skip links that already point at the right target. The installer backs up existing files and directories automatically. If a backup with the same timestamp exists, the installer tries `.1.bak`, `.2.bak` and so on. This also applies to merged settings. The installer checks each new link. If linking fails after a backup, it tries to restore the original file, directory or link when the path is vacant. If another file or link has appeared, it stops and reports the backup path. Check both paths before retrying.
 
 ```sh
 mkdir -p ~/.local/bin ~/.agents/skills ~/.claude/skills
@@ -64,7 +64,7 @@ For Codex, the installer sets only `project_doc_max_bytes` to 65536. Manage desk
 
 ### Recovery and policy review
 
-Review `claude/settings.json` and `cursor/cli-config.json`. The defaults disable both sandboxes. A fresh install links Claude settings and copies the Cursor file. Future pulls immediately change linked Claude settings. Replacing an existing Claude settings file or a Cursor link, or applying missing or changed Cursor permissions, approval, web search, sandbox or network settings, needs explicit approval. Compare both files privately. Only then add `--apply-policy` to the install command. It authorises both policies and replaces tracked lists, including the empty Cursor deny list.
+Review `claude/settings.json` and `cursor/cli-config.json`. The defaults disable both sandboxes. A fresh install links Claude settings and copies the Cursor file. Future pulls immediately change linked Claude settings. Replacing an existing Claude settings file or a Cursor link, or applying missing or changed Cursor permissions, approval, web search, sandbox or network settings, needs explicit approval. The installer rechecks parent directories and Claude settings before linking. If local Claude settings appear after the initial check, installation stops unless you authorised replacement. Earlier changes can remain. Compare both files privately. Only then add `--apply-policy` to the install command. It authorises both policies and replaces tracked lists, including the empty Cursor deny list.
 
 Changed regular files need Python 3.9 or later. For Codex use Python 3.11+ or install `tomli` for the selected interpreter. The installer updates a decimal root integer or inserts it above the file. It refuses unsupported syntax and checks the parsed result. Cursor needs `jq` for recursive merging. Unknown fields survive. Missing `jq` leaves the existing file alone and reports an incomplete install with exit 0. Malformed files or conflicting types stop installation.
 
