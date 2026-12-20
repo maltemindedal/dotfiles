@@ -13,9 +13,22 @@ path=("$HOME/.local/bin" "$BUN_INSTALL/bin" "$PNPM_HOME/bin" $path)
 # SSH: use the macOS system ssh-agent (launchd sets SSH_AUTH_SOCK).
 # Previously overridden to the 1Password agent; retired in favour of the
 # on-disk key at ~/.ssh/id_ed25519_git (passphrase held in the login keychain).
-# The agent starts empty after a reboot and commit signing needs the key in it, so load
-# keychain-held keys now. Absolute path: Homebrew's ssh-add lacks --apple-load-keychain.
-/usr/bin/ssh-add -l >/dev/null 2>&1 || /usr/bin/ssh-add --apple-load-keychain -q 2>/dev/null
+# Even a non-empty agent can lack Git's signing key. Compare public key material
+# without the optional comment, honouring the local Git include.
+() {
+  local keys signing identity
+  if keys=$(/usr/bin/ssh-add -L 2>/dev/null); then
+    command -v git >/dev/null || return 0
+    signing=$(command git config --global --includes --get user.signingkey 2>/dev/null) || return 0
+    [[ $signing == key::* ]] || return 0
+    local -a fields=(${=${signing#key::}})
+    (( $#fields >= 2 )) || return 0
+    for identity in "${(@f)keys}"; do
+      [[ "$identity " == "$fields[1] $fields[2] "* ]] && return 0
+    done
+  fi
+  /usr/bin/ssh-add --apple-load-keychain -q 2>/dev/null
+}
 
 # --- History ---
 HISTFILE=~/.zsh_history
