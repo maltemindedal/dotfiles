@@ -22,6 +22,16 @@ for arg in "$@"; do
   esac
 done
 
+# A calling hook can redirect even git -C to a different worktree or index.
+# Discover and clear its repository context before changing the home.
+# The old ~/.gitconfig may be invalid until the installer backs it up.
+git_vars=$(GIT_CONFIG_GLOBAL=/dev/null git rev-parse --local-env-vars) || exit 1
+while IFS= read -r name; do
+  case $name in GIT_*) unset "$name" ;; esac
+done <<EOF
+$git_vars
+EOF
+
 REPO="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
 STAMP="$(date +%Y%m%d%H%M%S)"
 

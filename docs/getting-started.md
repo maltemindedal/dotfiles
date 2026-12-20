@@ -80,7 +80,7 @@ The installer validates both planned edits before publishing either. For each ch
 
 For a new installation, use the revisions in `install.sh`. The installer fetches each commit into a private staging directory and checks for its startup script before publishing it. On failure, inspect the reported staging path. Existing installations stay in place, including local changes. An incomplete plugin directory stops the install. Review any drift warning before starting a new shell.
 
-For manual setup, start with both destinations absent. Run the following in a subshell from the checkout.
+The installer clears repository-specific Git variables before changing the home. If Git cannot list them, installation stops. For manual setup, use a fresh terminal outside any Git hook and start with both destinations absent. Run the following in a subshell from the checkout.
 
 ```sh
 (
