@@ -73,6 +73,40 @@ else
   fail "verify.sh: records commit, branch and working tree state"
 fi
 
+# Repeated names must keep earlier evidence intact, even with a permissive umask.
+named_lint() (
+  umask 000
+  env -i HOME="$TMP" PATH="$TMP/bin:/usr/bin:/bin" DOTFILES_VERIFY_ROOT="$TMP/named" \
+    "$@" bash "$verify" lint
+)
+if named_lint DOTFILES_VERIFY_RUN=review > "$TMP/named.out" &&
+  [ "$(find "$TMP/named/review" -type d -perm 0700)" = "$TMP/named/review" ] &&
+  [ "$(find "$TMP/named/review" -type f ! -perm 0600)" = "" ]; then
+  pass "verify.sh: private evidence under a permissive umask"
+else
+  fail "verify.sh: private evidence under a permissive umask"
+fi
+mkdir "$TMP/reuse"
+echo original > "$TMP/reuse/lint.exit"
+echo keep > "$TMP/previous"
+ln -s "$TMP/previous" "$TMP/reuse/status.txt"
+named_lint DOTFILES_VERIFY_ARTIFACTS="$TMP/reuse" > "$TMP/retry.out"
+retry=$(sed -n 's/^artifacts: //p' "$TMP/retry.out")
+if grep -qx original "$TMP/reuse/lint.exit" && grep -qx keep "$TMP/previous" &&
+  [ -n "$retry" ] && grep -qx 0 "$retry/lint.exit" && [ -s "$retry/status.txt" ]; then
+  pass "verify.sh: a retry records new evidence without overwriting prior files"
+else
+  fail "verify.sh: a retry records new evidence without overwriting prior files"
+fi
+ln -s "$TMP/reuse" "$TMP/linked"
+if named_lint DOTFILES_VERIFY_ARTIFACTS="$TMP/linked/" > "$TMP/link.out" 2>&1 ||
+  named_lint DOTFILES_VERIFY_ROOT="$TMP/linked" > "$TMP/root.out" 2>&1 ||
+  named_lint DOTFILES_VERIFY_RUN=../escaped > "$TMP/escape.out" 2>&1 || [ -e "$TMP/escaped" ]; then
+  fail "verify.sh: rejects linked destinations and escaping run names"
+else
+  pass "verify.sh: rejects linked destinations and escaping run names"
+fi
+
 # Use the real gate with two skipped cases, without nesting this test suite.
 fixture="$TMP/fixture"
 mkdir -p "$fixture/tests" "$fixture/shell" "$fixture/git"
@@ -92,6 +126,14 @@ if fixture_verify gate && grep -q '^RESULT: PASS with SKIP (gate)' "$TMP/gate.ou
 else
   fail "verify.sh: reports each skipped case in a successful gate"
 fi
+echo 'echo "NOTE preset differs"' > "$fixture/tests/example_test.sh"
+if fixture_verify gate && grep -qx '  NOTE preset differs' "$TMP/gate.out" &&
+  grep -qx 'RESULT: PASS (gate)' "$TMP/gate.out"; then
+  pass "verify.sh: surfaces notes without counting them as skips"
+else
+  fail "verify.sh: surfaces notes without counting them as skips"
+fi
+echo 'echo "skip missing jq"' >> "$fixture/tests/example_test.sh"
 echo 'exit 1' > "$fixture/tests/bad_test.sh"
 if fixture_verify gate || ! grep -qx 'RESULT: FAIL (gate)' "$TMP/gate.out"; then
   fail "verify.sh: a failing suite takes precedence over skips"

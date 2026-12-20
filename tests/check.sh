@@ -32,16 +32,17 @@ collect() {
 run() { # run <command...>
   launched=$((launched + 1))
   (
-    if "$@" > "$OUT/$launched.log" 2>&1; then
+    if "$@" > "$OUT/$launched.log" 2>&1 &&
+      ! LC_ALL=C grep -Eq '^FAIL([[:space:]]|$)' "$OUT/$launched.log"; then
       printf 'ok   %s\n' "$*"
-      filter='/^skip /!d'
+      filter='/^(skip|NOTE) /!d'
     else
       touch "$OUT/$launched.failed"
       printf 'FAIL %s\n' "$*"
       filter='/^ok /d'
     fi
     # Some suites report skipped cases through their pass helper.
-    LC_ALL=C sed -e 's/^ok  *\(.*\): skipped, /skip \1: /' -e "$filter" -e 's/^/     /' "$OUT/$launched.log"
+    LC_ALL=C sed -E -e 's/^ok  *(.*): skipped, /skip \1: /' -e "$filter" -e 's/^/     /' "$OUT/$launched.log"
   ) > "$OUT/$launched.report" &
   echo "$!" > "$OUT/$launched.pid"
   if [ "$((launched - collected))" -ge "$JOBS" ]; then collect; fi

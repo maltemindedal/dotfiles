@@ -51,10 +51,12 @@ else
 fi
 
 if command -v starship >/dev/null 2>&1; then
-  if starship preset plain-text-symbols 2>/dev/null | cmp -s - "$FIXTURE"; then
+  if ! starship preset plain-text-symbols > "$TMP/installed" 2>/dev/null; then
+    echo "skip installed starship preset comparison failed to run"
+  elif cmp -s "$TMP/installed" "$FIXTURE"; then
     echo "ok   installed starship preset matches the fixture"
   else
-    echo "NOTE the installed 'starship preset plain-text-symbols' differs from $FIXTURE. Refresh the fixture and $FILE if you want the newer preset."
+    echo "NOTE the installed 'starship preset plain-text-symbols' differs from $FIXTURE. Review the source revision and licence before updating the fixture."
   fi
 fi
 
