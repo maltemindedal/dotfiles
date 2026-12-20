@@ -81,6 +81,30 @@ run someone
 expect "OWNER: syncs that owner's repos" "$out" "ok   someone/repo"
 expect "a matching repo gets no writes" "$(cat "$STUB_LOG")" ""
 
+# Invalid discovery must not permit even the first settings PATCH.
+for mode in duplicate-key zero-id missing-login duplicate-id; do
+  matching
+  echo '{"delete_branch_on_merge": false}' > "$STUB_REPO"
+  STUB_MODE=$mode run --apply me/one
+  unset STUB_MODE
+  expect "REMOTE-01: $mode fails" "$code" 1
+  expect "REMOTE-01: $mode makes no writes" "$(cat "$STUB_LOG")" ""
+done
+
+# Even a change that leaves the same PUT pending invalidates the recovery record.
+for mode in concurrent switch; do
+  matching
+  echo '{"delete_branch_on_merge": false}' > "$STUB_REPO"
+  jq '.rules = [.rules[0]]' "$STUB_RULESET" > "$TMP/x" && mv "$TMP/x" "$STUB_RULESET"
+  STUB_MODE=$mode run --apply me/one
+  unset STUB_MODE
+  expect "REMOTE-04: stop on $mode" "$code" 1
+  expect "REMOTE-04: no ruleset write" "$(cut -d' ' -f1-2 "$STUB_LOG")" "PATCH repos/me/one"
+  if [ "$mode" = concurrent ]; then
+    expect "REMOTE-04: leave intervening ruleset edit untouched" "$(jq -c .rules "$STUB_RULESET")" '[]'
+  fi
+done
+
 # --- drift: a setting off and the ruleset changed ---
 matching
 jq '.delete_branch_on_merge = false' "$STUB_REPO" > "$TMP/x" && mv "$TMP/x" "$STUB_REPO"

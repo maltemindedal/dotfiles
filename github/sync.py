@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 ROOT = Path(__file__).resolve().parent
 NAME = re.compile(r"(?!\.{1,2}$)[a-zA-Z0-9_.][a-zA-Z0-9_.-]*")
@@ -16,6 +16,29 @@ NAME = re.compile(r"(?!\.{1,2}$)[a-zA-Z0-9_.][a-zA-Z0-9_.-]*")
 def require(ok, message):
     if not ok:
         raise ValueError(message)
+
+
+def read_json(text):
+    def unique(pairs):
+        obj = dict(pairs)
+        require(len(obj) == len(pairs), "duplicate JSON key")
+        return obj
+
+    def invalid_number(_):
+        raise ValueError("invalid JSON number")
+
+    return json.loads(text, object_pairs_hook=unique, parse_constant=invalid_number)
+
+
+def valid_id(value):
+    return type(value) is int and value > 0
+
+
+def account():
+    login = api("user")["login"]
+    require(isinstance(login, str) and login and not any(c.isspace() for c in login),
+            "missing or invalid account login")
+    return login
 
 
 def api(endpoint, *, pages=False, method="GET", body=None):
@@ -31,7 +54,7 @@ def api(endpoint, *, pages=False, method="GET", body=None):
         if "Upgrade to GitHub" in result.stdout + result.stderr:
             reason = "rulesets unavailable on this plan"
         raise ValueError(f"{method} {endpoint} {reason}")
-    data = json.loads(result.stdout)
+    data = read_json(result.stdout)
     if pages:
         require(isinstance(data, list) and data and all(isinstance(p, list) for p in data),
                 "incomplete pagination")
@@ -51,7 +74,7 @@ def targets(names):
             result.append(name)
         else:
             # Keep gh's authenticated owner lookup, including private repositories.
-            rows = json.loads(subprocess.check_output([
+            rows = read_json(subprocess.check_output([
                 "gh", "repo", "list", name, "--limit", "1000", "--no-archived",
                 "--source", "--json", "nameWithOwner"], timeout=90))
             require(len(rows) < 1000, "owner listing reached its limit, specify repositories")
@@ -63,7 +86,7 @@ def labels(base):
     have = {}
     for row in api(base + "/labels?per_page=100", pages=True):
         name = row["name"].casefold()
-        require(name not in have and isinstance(row["color"], str)
+        require(name and name not in have and re.fullmatch("[0-9a-fA-F]{6}", row["color"])
                 and isinstance(row["description"], (str, type(None))), "invalid label list")
         have[name] = row
     changes = []
@@ -86,8 +109,8 @@ def labels(base):
 
 
 def settings(base, repo):
-    desired = json.loads((ROOT / "repo-settings.json").read_text())
-    rule = json.loads((ROOT / "ruleset.json").read_text())
+    desired = read_json((ROOT / "repo-settings.json").read_text())
+    rule = read_json((ROOT / "ruleset.json").read_text())
     require(isinstance(desired, dict) and desired
             and all(isinstance(v, bool) for v in desired.values())
             and rule["bypass_actors"] == [] and rule["enforcement"] == "active",
@@ -100,8 +123,9 @@ def settings(base, repo):
             k for k in desired if current[k] != desired[k])))
     entries = api(base + "/rulesets?includes_parents=false&per_page=100", pages=True)
     require(all(r["source_type"] in ("Organization", "Repository")
-                and isinstance(r["name"], str) and type(r["id"]) is int for r in entries),
-            "invalid ruleset list")
+                and isinstance(r["name"], str) and r["name"] and valid_id(r["id"])
+                for r in entries), "invalid ruleset list")
+    require(len({r["id"] for r in entries}) == len(entries), "duplicate ruleset id")
     ids = [r["id"] for r in entries
            if r["source_type"] == "Repository" and r["name"] == rule["name"]]
     require(len(ids) <= 1, "ambiguous ruleset name")
@@ -109,10 +133,9 @@ def settings(base, repo):
     if not ids:
         changes.append(("POST", base + "/rulesets", rule, "create ruleset " + rule["name"]))
     else:
-        require(type(ids[0]) is int and ids[0] > 0, "invalid ruleset id")
         endpoint = base + "/rulesets/" + str(ids[0])
         old = api(endpoint)
-        require(old["id"] == ids[0] and old["source_type"] == "Repository"
+        require(valid_id(old["id"]) and old["id"] == ids[0] and old["source_type"] == "Repository"
                 and all(old[key] == rule[key] for key in
                         ("name", "target", "conditions", "bypass_actors")),
                 "ruleset ownership or scope conflict")
@@ -128,10 +151,36 @@ def settings(base, repo):
 def plan(kind, name):
     base = "repos/" + name
     repo = api(base)
-    require(repo["full_name"].casefold() == name.casefold() and type(repo["id"]) is int
+    require(repo["full_name"].casefold() == name.casefold() and valid_id(repo["id"])
             and repo["archived"] is False and repo["fork"] is False, "unexpected repository")
     state, changes = labels(base) if kind == "labels" else settings(base, repo)
     return repo["id"], state, changes
+
+
+def expected_change(kind, method, endpoint, body, before, after):
+    # The same action can still be pending after a different administrator
+    # changes its target. Check the original data as well as the action list.
+    if kind == "labels":
+        name = body["name"] if method == "POST" else unquote(endpoint.rsplit("/", 1)[1])
+        key = name.casefold()
+        row = after.get(key)
+        if (not row or row["name"] != name or row["color"].lower() != body["color"]
+                or row["description"] != body["description"]):
+            return False
+        if method == "PATCH" and row.get("id") != before[key].get("id"):
+            return False
+        return after == {**before, key: row}
+
+    if method == "PATCH":
+        return after["settings"] == body and after["ruleset"] == before["ruleset"]
+    rule = after["ruleset"]
+    if not rule or after["settings"] != before["settings"]:
+        return False
+    if method == "PUT" and rule["id"] != before["ruleset"]["id"]:
+        return False
+    return (all(rule[k] == v for k, v in body.items() if k != "rules")
+            and len(rule["rules"]) == len(body["rules"])
+            and all(r in rule["rules"] for r in body["rules"]))
 
 
 def sync(kind, name, apply):
@@ -145,7 +194,7 @@ def sync(kind, name, apply):
     if not apply:
         return False
 
-    actor = api("user")["login"]
+    actor = account()
     with tempfile.NamedTemporaryFile(mode="w", prefix="dotfiles-github-", suffix=".json",
                                      delete=False) as record:
         json.dump(dict(account=actor, repository=name, id=identity, before=state,
@@ -153,13 +202,16 @@ def sync(kind, name, apply):
     print(f"Applying as {actor} on github.com. Private recovery record: {record.name}", flush=True)
     require(plan(kind, name) == (identity, state, changes), "plan changed before write")
     for index, (method, endpoint, body, description) in enumerate(changes):
+        require(account() == actor, "account changed, check for partial changes")
         try:
             api(endpoint, method=method, body=body)
         except (ValueError, subprocess.SubprocessError):
             print(f"Unknown result for {description}. Rechecking without retrying.")
-        after, _, remaining = plan(kind, name)
-        require(after == identity and remaining == changes[index + 1:],
+        after, observed, remaining = plan(kind, name)
+        require(after == identity and remaining == changes[index + 1:]
+                and expected_change(kind, method, endpoint, body, state, observed),
                 "verification failed, check for partial changes")
+        state = observed
     print(f"sync {name} verified")
     return True
 

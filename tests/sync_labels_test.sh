@@ -95,7 +95,26 @@ run someone
 expect "OWNER: syncs that owner's repos" "$out" "ok   someone/repo"
 expect "a matching repo gets no label calls" "$(cat "$STUB_LOG")" ""
 
+# Two pending updates can still look identical after another writer intervenes.
+for mode in concurrent switch; do
+  { drifted; printf '%s\t123456\tpending\n' "$SECOND"; } | capture
+  STUB_MODE=$mode run --apply me/one
+  unset STUB_MODE
+  expect "REMOTE-03: stop on $mode" "$code" 1
+  expect "REMOTE-03: no second label write" "$(cut -d' ' -f1-2 "$STUB_LOG")" "PATCH repos/me/one/labels/$FIRST"
+  if [ "$mode" = concurrent ]; then
+    expect "REMOTE-03: preserve the concurrent label edit" "$(grep -c 'concurrent edit' "$TMP/labels")" 1
+  fi
+done
+
 # --- failures ---
+for mode in duplicate-key zero-id missing-login bad-colour; do
+  drifted | capture
+  STUB_MODE=$mode run --apply me/one
+  unset STUB_MODE
+  expect "REMOTE-02: $mode fails" "$code" 1
+  expect "REMOTE-02: $mode makes no writes" "$(cat "$STUB_LOG")" ""
+done
 drifted | capture
 STUB_MODE=fail run --apply me/one
 unset STUB_MODE

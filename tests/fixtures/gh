@@ -32,6 +32,8 @@ if "-X" in args:
         else:
             name = unquote(endpoint.split("/")[-1])
             next(row for row in labels if row["name"] == name).update(body)
+        if mode == "concurrent" and method == "PATCH" and name != labels[-1]["name"]:
+            labels[-1]["description"] = "concurrent edit"
         (root / "labels").write_text(json.dumps(labels))
     elif "/rulesets" in endpoint:
         body.update(id=42, source_type="Repository")
@@ -39,21 +41,30 @@ if "-X" in args:
         (root / "list").write_text(json.dumps([body]))
     else:
         (root / "repo").write_text(json.dumps(body))
+        if mode == "concurrent":
+            rule = json.loads((root / "rule").read_text())
+            rule["rules"] = []
+            (root / "rule").write_text(json.dumps(rule))
     if mode == "lost-response":
         sys.exit(1)
     print("{}")
     sys.exit()
 
 if endpoint == "user":
-    print('{"login":"fixture"}')
+    login = None if mode == "missing-login" else "fixture"
+    if mode == "switch" and (root / "log").stat().st_size:
+        login = "another-account"
+    print(json.dumps({"login": login}))
 elif endpoint.endswith("/rulesets/42"):
     print((root / "rule").read_text())
 elif endpoint.count("/") == 2 and endpoint.startswith("repos/"):
     if mode == "invalid":
         print("broken")
+    elif mode == "duplicate-key":
+        print('{"id":7,"id":1,"full_name":"me/one","archived":false,"fork":false,"delete_branch_on_merge":false}')
     else:
         data = json.loads((root / "repo").read_text())
-        data.update(full_name=endpoint[6:], id=1, archived=False, fork=False)
+        data.update(full_name=endpoint[6:], id=0 if mode == "zero-id" else 1, archived=False, fork=False)
         if mode == "changed":
             if (root / "seen").exists():
                 data.update(id=2)
@@ -72,4 +83,8 @@ else:
     else:
         assert endpoint.endswith(("/labels", "/rulesets"))
         rows = json.loads((root / ("labels" if endpoint.endswith("/labels") else "list")).read_text())
+    if mode == "duplicate-id":
+        rows[0]["id"] = rows[-1]["id"]
+    if mode == "bad-colour":
+        rows[-1]["color"] = "broken"
     print(json.dumps([rows[:1], rows[1:]]))
