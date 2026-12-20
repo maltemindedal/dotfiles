@@ -1,4 +1,4 @@
-HOME-01	settings	Preserve the original and earlier backups across interruption and retry.
+HOME-01	settings	Verify staged settings before publication and preserve earlier backups across retries.
 CFG-01	install	Change only the owned root integer and preserve unrelated TOML text.
 CFG-02	install	Reject ambiguous settings before modifying the home.
 AUTH-01	install	Require explicit approval before replacing existing policy.

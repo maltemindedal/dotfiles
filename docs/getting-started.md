@@ -70,7 +70,7 @@ Changed regular files need Python 3.9 or later. For Codex use Python 3.11+ or in
 
 Only one installer may run per home. Close apps and editors first. The lock cannot stop an app writing between the last check and replacement. If an interruption leaves `~/.dotfiles-install.lock`, confirm no installer is running and remove only the empty directory with `rmdir ~/.dotfiles-install.lock`.
 
-The installer validates both planned edits before publishing either. It saves each changed regular file to a private, numbered backup and replaces the file in one rename. A later failure can leave earlier changes in place. Keep the output private. To recover, close writers, check for newer edits, move the current target aside to an unused name and restore the corresponding verified backup at its original path. Preserve links as links and keep every signer entry. Run `dotfiles doctor` to review drift before retrying.
+The installer validates both planned edits before publishing either. For each changed regular file it writes and checks both versions in a private directory. It publishes the verified original as a numbered backup and replaces the live file in one rename. If the filesystem cannot create a hard link for the backup, the original stays in place. A later failure can leave earlier changes in place. Keep the output private. To recover, close writers, check for newer edits, move the current target aside to an unused name and restore the corresponding verified backup at its original path. Preserve links as links and keep every signer entry. Run `dotfiles doctor` to review drift before retrying.
 
 ## 3. Install the zsh plugins
 

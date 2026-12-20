@@ -7,7 +7,7 @@ if ! command -v python3 >/dev/null; then
   exit 0
 fi
 python3 -B - <<'PY'
-import os
+import stat
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -17,15 +17,28 @@ with TemporaryDirectory() as tmp:
     path = Path(tmp) / 'settings'
     path.write_bytes(b'original')
     original = settings.snapshot(path)
-    real_open = os.open
+    # Simulate a short write discovered only when the file is read back.
+    read_bytes = Path.read_bytes
+    for damaged in (b'original', b'new'):
+        def short_read(file):
+            content = read_bytes(file)
+            if file != path and content == damaged:
+                return content[:-1]
+            return content
 
-    def fail_backup(name, *args):
-        if str(name).endswith(".bak"):
-            raise OSError
-        return real_open(name, *args)
+        with patch.object(Path, 'read_bytes', short_read):
+            try:
+                settings.publish(path, original, b'new', 'fault')
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('published unverified bytes')
+        assert path.read_bytes() == b'original'
+        assert list(path.parent.iterdir()) == [path], 'unverified backup or staging file left behind'
+    print("ok   HOME-01: no partial backup or replacement after a failed read-back")
 
-    for operation, failure in [('os.open', fail_backup), ('os.replace', OSError)]:
-        with patch(operation, side_effect=failure):
+    for operation in ('os.link', 'os.replace'):
+        with patch(operation, side_effect=OSError):
             try:
                 settings.publish(path, original, b'new', 'stamp')
             except OSError:
@@ -35,6 +48,7 @@ with TemporaryDirectory() as tmp:
         assert path.read_bytes() == b'original'
     backup = path.with_name('settings.stamp.bak')
     assert backup.read_bytes() == b'original'
+    assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     path.write_bytes(b'concurrent edit')
     try:
         settings.publish(path, original, b'new', 'stamp')
