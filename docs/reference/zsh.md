@@ -51,7 +51,7 @@ The macOS ssh-agent starts empty after a reboot, and commit signing fails until 
 
 ## Completion
 
-`compinit` performs its security check at most once every 24 hours, based on the age of `~/.zcompdump`. The check aborts if a completion directory or its parent is group- or world-writable; Homebrew leaves `/opt/homebrew/share` group-writable, so `install.sh --tools` removes that permission. During other shell starts, `compinit -C` skips that check and also skips looking for new completion functions, so completions installed since the last full run (for example by `brew install`) appear within a day. To load them at once, delete `~/.zcompdump` and run `reload`. After each full run, `.zshrc` compiles the dump to `~/.zcompdump.zwc`, which the other starts load faster than the plain dump. Completion uses menu selection, case-insensitive and partial-word matching, coloured listings (`LS_COLORS`, or zsh's default colours when it is unset, as on macOS), grouped results with yellow headings, and a cache in `~/.zsh/cache`.
+Only interactive shells initialise completion and bind keys. `compinit` performs its security check at most once every 24 hours, based on the age of `~/.zcompdump`. The check aborts if a completion directory or its parent is group- or world-writable; Homebrew leaves `/opt/homebrew/share` group-writable, so `install.sh --tools` removes that permission. During other shell starts, `compinit -C` skips that check and also skips looking for new completion functions, so completions installed since the last full run (for example by `brew install`) appear within a day. To load them at once, delete `~/.zcompdump` and run `reload`. After each full run, `.zshrc` compiles the dump to `~/.zcompdump.zwc`, which the other starts load faster than the plain dump. Completion uses menu selection, case-insensitive and partial-word matching, coloured listings (`LS_COLORS`, or zsh's default colours when it is unset, as on macOS), grouped results with yellow headings, and a cache in `~/.zsh/cache`.
 
 ## Keybindings
 
@@ -63,7 +63,7 @@ The configuration enables Emacs mode with `bindkey -e` and defines these keybind
 | ⌥→ / ⌥← | Forward / backward word |
 | Home / End | Beginning / end of line |
 | Fn+Delete | Delete character under cursor |
-| Ctrl-R, Ctrl-T, Alt-C | fzf history, file and directory pickers (when `fzf` is installed) |
+| Ctrl-R, Ctrl-T, Alt-C | History, file and directory pickers in interactive shells with `fzf` |
 
 ## Aliases
 
@@ -150,7 +150,7 @@ Missing tools do not prevent shell startup. `.zshrc` checks before it runs tool 
 
 ### Plugins
 
-Near the end of the file, `.zshrc` sources these plugins from `~/.zsh/plugins/` when they exist. They wrap ZLE widgets, so they load after `compinit`, fzf, and zoxide:
+In interactive shells, `.zshrc` sources these plugins from `~/.zsh/plugins/` when they exist. They wrap ZLE widgets, so they load after `compinit`, fzf, and zoxide:
 
 1. `zsh-autosuggestions/zsh-autosuggestions.zsh`
 2. `zsh-syntax-highlighting/zsh-syntax-highlighting.zsh`

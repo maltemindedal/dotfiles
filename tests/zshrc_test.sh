@@ -182,6 +182,21 @@ echo 'ssh-ed25519 expected other-comment' >> "$H/keys"
 check "signing: source with signing key" source_fixture
 check "signing: skips second load" test "$(wc -l < "$H/load" | tr -d ' ')" = 1
 
+# Interactive tools emit zsh code, just as their real initialisers do.
+H=$(new_home integrations)
+mkdir -p "$H/.local/bin"
+for tool in fzf zoxide starship; do
+  printf '%s\n' '#!/bin/sh' "echo 'order+=($tool)'" > "$H/.local/bin/$tool"
+  chmod +x "$H/.local/bin/$tool"
+done
+echo 'order+=(local)' > "$H/.zshrc.local"
+for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
+  mkdir -p "$H/.zsh/plugins/$plugin"
+  echo "order+=($plugin)" > "$H/.zsh/plugins/$plugin/$plugin.zsh"
+done
+check "startup: interactive tools, local settings, plugins and prompt load in order" \
+  test "$(zi "$H" 'print -r -- $order')" = "fzf zoxide local zsh-autosuggestions zsh-syntax-highlighting starship"
+
 # --- bun completions ---
 H=$(new_home bun)
 mkdir -p "$H/.bun" && printf 'BUN_COMP_MARK=loaded\n' > "$H/.bun/_bun"

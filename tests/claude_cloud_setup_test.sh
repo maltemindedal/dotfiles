@@ -16,7 +16,7 @@ fail() { printf 'FAIL %s\n' "$1"; fails=$((fails + 1)); }
 
 BIN="$TMP/bin"
 mkdir "$BIN"
-for tool in cat mkdir tail sed jq; do
+for tool in cat mkdir tail sed mktemp cmp ln mv rm rmdir jq; do
   if command -v "$tool" > /dev/null 2>&1; then ln -s "$(command -v "$tool")" "$BIN/$tool"; fi
 done
 
@@ -132,6 +132,58 @@ if [ -x "$BIN/jq" ]; then
   },
   "includeCoAuthoredBy": false
 }'
+
+  # CLOUD-01: protect local files and unrelated fields on repeated setup.
+  dir="$TMP/preserve/home/.claude"
+  mkdir -p "$dir"
+  echo 'local instructions' > "$dir/CLAUDE.md"
+  echo '{"attribution":{"keep":true,"pr":"local"},"preferences":[true]}' > "$dir/settings.json"
+  cp "$dir/settings.json" "$TMP/before"
+  run_setup preserve
+  if jq -e '.attribution.keep and .attribution.pr == "" and .preferences == [true]' "$dir/settings.json" >/dev/null &&
+     cmp -s "$TMP/before" "$dir"/settings.json.*.bak &&
+     grep -qx 'local instructions' "$dir"/CLAUDE.md.*.bak; then
+    pass "CLOUD-01: preserves existing files and unowned fields"
+  else
+    fail "CLOUD-01: missing backup or unowned field"
+  fi
+  cp -R "$dir" "$TMP/preserved"
+  run_setup preserve
+  if ! diff -r "$TMP/preserved" "$dir" >/dev/null; then fail "preserve: rerun changed files"; fi
+
+  for invalid in '' 'null' '{} {}' '{"a":1,"a":2}' '{"attribution":"custom"}'; do
+    dir="$TMP/invalid/home/.claude"
+    mkdir -p "$dir"
+    printf '%s\n' "$invalid" > "$dir/settings.json"
+    run_setup invalid
+    expect_settings invalid "$invalid"
+    expect_out invalid "settings: could not update $dir/settings.json, skipping attribution"
+  done
+
+  dir="$TMP/links/home/.claude"
+  mkdir -p "$dir"
+  echo '{"local":true}' > "$TMP/local"
+  ln -s "$TMP/local" "$dir/settings.json"
+  ln -s "$TMP/missing" "$dir/CLAUDE.md"
+  HOME="$TMP/links/home" PATH="$BIN" "$BASH_BIN" "$REPO/claude/cloud-setup.sh" > "$TMP/links/out" 2>&1
+  if [ -L "$dir/settings.json" ] && [ -L "$dir/CLAUDE.md" ] &&
+     [ ! -e "$TMP/missing" ] && grep -qxF '{"local":true}' "$TMP/local"; then
+    pass "links: leaves both referents untouched"
+  else
+    fail "links: setup wrote through a link"
+  fi
+
+  dir="$TMP/interrupted/home/.claude"
+  mkdir -p "$dir"
+  echo '{"version":1}' > "$dir/settings.json"
+  echo 'old instructions' > "$dir/CLAUDE.md"
+  mkdir "$TMP/fail-bin"
+  printf '%s\n' '#!/bin/sh' 'exit 1' > "$TMP/fail-bin/mv"
+  chmod +x "$TMP/fail-bin/mv"
+  HOME="$TMP/interrupted/home" PATH="$TMP/fail-bin:$BIN" "$BASH_BIN" "$REPO/claude/cloud-setup.sh" > "$TMP/interrupted/out" 2>&1
+  expect_settings interrupted '{"version":1}'
+  if ! grep -qx 'old instructions' "$dir/CLAUDE.md"; then fail "interrupted: lost instructions"; fi
+  expect_out interrupted "setup: could not write $dir/CLAUDE.md, skipping"
 
   mkdir -p "$TMP/bad/home/.claude"
   printf '%s\n' 'not json' > "$TMP/bad/home/.claude/settings.json"

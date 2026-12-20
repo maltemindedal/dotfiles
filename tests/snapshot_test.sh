@@ -50,14 +50,33 @@ grep -o '\-[sf] [^] ]*' "$H/.zshrc" | cut -c4- | sort -u | while read -r f; do
   esac
 done
 
+# Make optional tools and plugins observable even if they start silently.
+mkdir -p "$H/.local/bin"
+for tool in fzf zoxide starship; do
+  printf '%s\n' '#!/bin/sh' 'echo "$0" >> "$HOME/initialised"' > "$H/.local/bin/$tool"
+  chmod +x "$H/.local/bin/$tool"
+done
+for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
+  mkdir -p "$H/.zsh/plugins/$plugin"
+  echo 'print -r -- "$0" >> "$HOME/initialised"' > "$H/.zsh/plugins/$plugin/$plugin.zsh"
+done
+echo 'LOCAL_MARK=loaded' > "$H/.zshrc.local"
+
 env -i HOME="$H" ERR="$TMP/err" PATH=/usr/bin:/bin zsh -c '
   source ~/.zshrc >/dev/null 2>"$ERR" || print -r -- "source returned $?" >> "$ERR"
+  [[ $LOCAL_MARK == loaded && $path[1] == ~/.local/bin ]] || print "missing local settings or PATH" >> "$ERR"
+  (( $+functions[compdef] || $+widgets[up-line-or-beginning-search] )) && print "loaded completions or widgets" >> "$ERR"
   zmodload zsh/parameter
   for k in ${(k)_comps[(I)stub_*]}; do print -r -- "registers completion $k" >> "$ERR"; done
   for f in ${(k)functions}; do [[ $f == _* || ${functions_source[$f]} != ~/.zshrc ]] || functions $f; done
   alias -L' > "$TMP/snapshot" 2>/dev/null
 env -i HOME="$H" PATH=/usr/bin:/bin zsh -c 'alias -L' > "$TMP/base" 2>/dev/null || true
 
+if [ -e "$H/initialised" ] || [ -e "$H/.zcompdump" ]; then
+  fail "snapshot: started interactive tools or created a completion dump"
+else
+  pass "snapshot: skips interactive tools, plugins and the completion dump"
+fi
 if [ -s "$TMP/err" ]; then
   fail "non-interactive source: no stderr and no completions (put them inside [[ -o interactive ]]): $(head -2 "$TMP/err" | tr '\n' ' ')"
 else

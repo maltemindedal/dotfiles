@@ -57,7 +57,7 @@ AGENTS.md                             guidelines for agents working in this repo
 
 **One issue skill for both agents.** The installer links the same skill directory into both user skill directories so the workflow follows the owner across repos. Two agents may share one GitHub account, so claims identify individual runs.
 
-**Claude Code cloud.** The setup script copies the shared instructions. Manage plugins and skills separately so running setup again preserves the user’s choices.
+**Claude Code cloud.** The pasted setup script works without a checkout. It stages the shared instructions and attribution settings privately, skips links and refuses duplicate keys, empty input, multiple documents and non-object JSON inputs. It keeps unrelated fields and saves the previous contents as `<name>.<suffix>.bak` before replacing a changed file. Each update stands alone. Setup logs skipped work and exits 0 so an unavailable tool cannot block the session. Review the log for skips and paste the updated script into the environment after a change. Manage plugins and skills separately.
 
 **Diagnostics and verification.** `dotfiles doctor` reads the link list from the installer and compares parsed settings using the same ownership boundaries as installation. It runs the shell snapshot with a temporary home and a stub for SSH key loading. It leaves local preferences alone. The verification skill uses a separate temporary directory per run because parallel agents can start within the same second.
 
@@ -66,6 +66,8 @@ AGENTS.md                             guidelines for agents working in this repo
 **Optional dependencies.** `.zshrc` checks for optional tools before it runs their setup code, and it checks for plugin files with `[ -f … ]`. The shell works on macOS without those tools. It exports the `FZF_*_COMMAND` variables only when `fd` exists because empty values disable the fzf widgets.
 
 **Startup time.** `compinit` performs its security check, and looks for new completion functions, at most once a day. The completion dump is then compiled with `zcompile`, which cut startup by about a quarter (12 ms) in a Linux benchmark. The default Node version goes on `PATH` directly, and a wrapper function loads nvm itself on first use, which saves about 0.5 seconds per shell start. Homebrew's `shellenv` command runs from `.zprofile` once per login instead of from `.zshrc` for every interactive shell.
+
+**Shell snapshots.** Claude Code sources `.zshrc` without a terminal editor. Keep `PATH`, lazy nvm and `~/.zshrc.local` available there. Only interactive shells build the completion dump, bind keys, initialise fzf and zoxide, load ZLE plugins or start Starship. This keeps editor hooks and prompt code out of the snapshot.
 
 **Load order.** Plugins wrap ZLE widgets, so they load after `compinit`, fzf, and zoxide. Autosuggestions load before syntax highlighting, and Starship loads last. `~/.zshrc.local` loads before the plugins.
 

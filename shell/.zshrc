@@ -48,43 +48,45 @@ setopt CORRECT                # suggest corrections for mistyped commands
 setopt INTERACTIVE_COMMENTS
 setopt NO_BEEP
 
-# --- Completion ---
-fpath=("$HOME/.zsh/completions" "$HOME/.docker/completions" /opt/homebrew/share/zsh-completions /opt/homebrew/share/zsh/site-functions $fpath)
-autoload -Uz compinit
-# Full compinit (with its security check) at most once a day; otherwise trust the dump.
-# The glob matches only a dump older than 24h. compinit leaves an up-to-date dump
-# untouched, so touch it to restart the clock. Then compile it: `compinit -C` loads
-# ~/.zcompdump.zwc instead whenever it is not older than the dump, which is faster.
-# zcompile rewrites its output in place, and a shell reading it mid-write can crash
-# (SIGBUS), so compile under a temporary name and rename.
-() {
-  if (( $# )) || [[ ! -e ~/.zcompdump ]]; then
-    compinit && touch ~/.zcompdump &&
-      zcompile ~/.zcompdump.$$.zwc ~/.zcompdump && mv -f ~/.zcompdump.$$.zwc ~/.zcompdump.zwc
-  else
-    compinit -C
-  fi
-} ~/.zcompdump(N.mh+24)
-zstyle ':completion:*' menu select
-zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*'   # case-insensitive + partial
-zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
-zstyle ':completion:*' group-name ''
-zstyle ':completion:*:descriptions' format '%F{yellow}-- %d --%f'
-zstyle ':completion:*' use-cache on
-zstyle ':completion:*' cache-path ~/.zsh/cache
+if [[ -o interactive ]]; then
+  # --- Completion ---
+  fpath=("$HOME/.zsh/completions" "$HOME/.docker/completions" /opt/homebrew/share/zsh-completions /opt/homebrew/share/zsh/site-functions $fpath)
+  autoload -Uz compinit
+  # Full compinit (with its security check) at most once a day; otherwise trust the dump.
+  # The glob matches only a dump older than 24h. compinit leaves an up-to-date dump
+  # untouched, so touch it to restart the clock. Then compile it: `compinit -C` loads
+  # ~/.zcompdump.zwc instead whenever it is not older than the dump, which is faster.
+  # zcompile rewrites its output in place, and a shell reading it mid-write can crash
+  # (SIGBUS), so compile under a temporary name and rename.
+  () {
+    if (( $# )) || [[ ! -e ~/.zcompdump ]]; then
+      compinit && touch ~/.zcompdump &&
+        zcompile ~/.zcompdump.$$.zwc ~/.zcompdump && mv -f ~/.zcompdump.$$.zwc ~/.zcompdump.zwc
+    else
+      compinit -C
+    fi
+  } ~/.zcompdump(N.mh+24)
+  zstyle ':completion:*' menu select
+  zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*'   # case-insensitive + partial
+  zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+  zstyle ':completion:*' group-name ''
+  zstyle ':completion:*:descriptions' format '%F{yellow}-- %d --%f'
+  zstyle ':completion:*' use-cache on
+  zstyle ':completion:*' cache-path ~/.zsh/cache
 
-# --- Keybindings ---
-bindkey -e                                   # emacs mode
-autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
-zle -N up-line-or-beginning-search
-zle -N down-line-or-beginning-search
-bindkey '^[[A' up-line-or-beginning-search   # ↑ prefix history search
-bindkey '^[[B' down-line-or-beginning-search # ↓
-bindkey '^[[1;3C' forward-word               # ⌥→
-bindkey '^[[1;3D' backward-word              # ⌥←
-bindkey '^[[H' beginning-of-line             # Home
-bindkey '^[[F' end-of-line                   # End
-bindkey '^[[3~' delete-char                  # Fn+Delete
+  # --- Keybindings ---
+  bindkey -e                                   # emacs mode
+  autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+  zle -N up-line-or-beginning-search
+  zle -N down-line-or-beginning-search
+  bindkey '^[[A' up-line-or-beginning-search   # ↑ prefix history search
+  bindkey '^[[B' down-line-or-beginning-search # ↓
+  bindkey '^[[1;3C' forward-word               # ⌥→
+  bindkey '^[[1;3D' backward-word              # ⌥←
+  bindkey '^[[H' beginning-of-line             # Home
+  bindkey '^[[F' end-of-line                   # End
+  bindkey '^[[3~' delete-char                  # Fn+Delete
+fi
 
 # --- Aliases & Functions ---
 # Aliases are for interactive shells only. Claude Code sources this file in a non-interactive
@@ -171,9 +173,11 @@ if [ -s /opt/homebrew/opt/nvm/nvm.sh ]; then
 fi
 
 # --- Tool Initializations ---
-command -v fzf    >/dev/null && source <(fzf --zsh)          # Ctrl-R history, Ctrl-T files, Alt-C cd
-command -v zoxide >/dev/null && eval "$(zoxide init zsh)"    # `z <dir>` smart cd
-[[ -o interactive && -s $BUN_INSTALL/_bun ]] && source "$BUN_INSTALL/_bun"   # bun completions (from the bun installer)
+if [[ -o interactive ]]; then
+  command -v fzf    >/dev/null && source <(fzf --zsh)          # Ctrl-R history, Ctrl-T files, Alt-C cd
+  command -v zoxide >/dev/null && eval "$(zoxide init zsh)"    # `z <dir>` smart cd
+  [[ -s $BUN_INSTALL/_bun ]] && source "$BUN_INSTALL/_bun"   # bun completions (from the bun installer)
+fi
 if command -v fd >/dev/null; then
   # Note: fzf disables Ctrl-T/Alt-C if these are set to an empty string, so only set them when fd exists.
   export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git'
@@ -187,13 +191,15 @@ ZSH_AUTOSUGGEST_STRATEGY=(history completion)
 # Load a local, machine-specific configuration file if it exists
 [ -f ~/.zshrc.local ] && source ~/.zshrc.local
 
-# --- Zsh Plugins (keep near the end: they wrap ZLE widgets, so source after compinit, fzf and zoxide;
-#     autosuggestions before syntax-highlighting) ---
-[ -f ~/.zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ] && \
-  source ~/.zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
+if [[ -o interactive ]]; then
+  # --- Zsh Plugins (keep near the end: they wrap ZLE widgets, so source after compinit, fzf and zoxide;
+  #     autosuggestions before syntax-highlighting) ---
+  [ -f ~/.zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ] && \
+    source ~/.zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
 
-[ -f ~/.zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ] && \
-  source ~/.zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+  [ -f ~/.zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ] && \
+    source ~/.zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 
-# Starship prompt (keep last). An if, not &&, so .zshrc returns 0 without starship.
-if command -v starship >/dev/null; then eval "$(starship init zsh)"; fi
+  # Starship prompt (keep last). An if, not &&, so .zshrc returns 0 without starship.
+  if command -v starship >/dev/null; then eval "$(starship init zsh)"; fi
+fi
