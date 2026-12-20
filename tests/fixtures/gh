@@ -45,15 +45,17 @@ if "-X" in args:
     sys.exit()
 
 if endpoint == "user":
-    print('{"login":"fixture"}')
+    print(json.dumps({"login": None if mode == "missing-login" else "fixture"}))
 elif endpoint.endswith("/rulesets/42"):
     print((root / "rule").read_text())
 elif endpoint.count("/") == 2 and endpoint.startswith("repos/"):
     if mode == "invalid":
         print("broken")
+    elif mode == "duplicate-key":
+        print('{"id":7,"id":1,"full_name":"me/one","archived":false,"fork":false,"delete_branch_on_merge":false}')
     else:
         data = json.loads((root / "repo").read_text())
-        data.update(full_name=endpoint[6:], id=1, archived=False, fork=False)
+        data.update(full_name=endpoint[6:], id=0 if mode == "zero-id" else 1, archived=False, fork=False)
         if mode == "changed":
             if (root / "seen").exists():
                 data.update(id=2)
@@ -72,4 +74,8 @@ else:
     else:
         assert endpoint.endswith(("/labels", "/rulesets"))
         rows = json.loads((root / ("labels" if endpoint.endswith("/labels") else "list")).read_text())
+    if mode == "duplicate-id":
+        rows[0]["id"] = rows[-1]["id"]
+    if mode == "bad-colour":
+        rows[-1]["color"] = "broken"
     print(json.dumps([rows[:1], rows[1:]]))

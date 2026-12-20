@@ -96,6 +96,13 @@ expect "OWNER: syncs that owner's repos" "$out" "ok   someone/repo"
 expect "a matching repo gets no label calls" "$(cat "$STUB_LOG")" ""
 
 # --- failures ---
+for mode in duplicate-key zero-id missing-login bad-colour; do
+  drifted | capture
+  STUB_MODE=$mode run --apply me/one
+  unset STUB_MODE
+  expect "REMOTE-02: $mode fails" "$code" 1
+  expect "REMOTE-02: $mode makes no writes" "$(cat "$STUB_LOG")" ""
+done
 drifted | capture
 STUB_MODE=fail run --apply me/one
 unset STUB_MODE

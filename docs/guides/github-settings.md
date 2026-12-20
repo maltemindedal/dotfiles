@@ -24,6 +24,8 @@ sh github/sync-settings.sh --apply OWNER/REPO
 
 The command checks repository settings and all pages of local rulesets before any change. It creates a missing ruleset or adds missing protections to a compatible one. It refuses duplicate matches, different scope or bypass lists and extra rules. Review those conflicts manually. Missing ruleset access, including an unsupported plan, fails the check. It does not evaluate inherited policy.
 
+The command refuses duplicate JSON keys, invalid repository IDs and repeated ruleset IDs. Applying changes also requires a valid account login.
+
 Before writing, the command saves private recovery data in a temporary file and prints its path. Keep it until verification succeeds. It checks the plan again and reads back each change. If a call fails, check the current state before retrying. Compare the record with newer changes before restoring individual values. Never run two writers against the same target.
 
 ## What the settings do

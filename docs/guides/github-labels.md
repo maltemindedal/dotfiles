@@ -24,6 +24,8 @@ sh github/sync-labels.sh --apply OWNER/REPO
 
 The command creates missing labels and updates the colour and description of existing labels. It leaves extra labels and existing names alone.
 
+The command refuses duplicate JSON keys, invalid repository IDs and invalid label colours. Applying changes also requires a valid account login.
+
 Before writing, the command saves private recovery data in a temporary file and prints its path. Keep it until verification succeeds. It checks the plan again and reads back each change. If a call fails, check the current state before retrying. Compare the record with newer changes before restoring individual values. Never run two writers against the same target.
 
 ## Add or change a label

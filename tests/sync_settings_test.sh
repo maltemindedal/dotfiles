@@ -81,6 +81,16 @@ run someone
 expect "OWNER: syncs that owner's repos" "$out" "ok   someone/repo"
 expect "a matching repo gets no writes" "$(cat "$STUB_LOG")" ""
 
+# Invalid discovery must not permit even the first settings PATCH.
+for mode in duplicate-key zero-id missing-login duplicate-id; do
+  matching
+  echo '{"delete_branch_on_merge": false}' > "$STUB_REPO"
+  STUB_MODE=$mode run --apply me/one
+  unset STUB_MODE
+  expect "REMOTE-01: $mode fails" "$code" 1
+  expect "REMOTE-01: $mode makes no writes" "$(cat "$STUB_LOG")" ""
+done
+
 # --- drift: a setting off and the ruleset changed ---
 matching
 jq '.delete_branch_on_merge = false' "$STUB_REPO" > "$TMP/x" && mv "$TMP/x" "$STUB_REPO"
