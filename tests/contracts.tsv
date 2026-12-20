@@ -10,4 +10,6 @@ REMOTE-02	sync_labels	Reject ambiguous repository, account and label data before
 REMOTE-03	sync_labels	Stop before the next label change if the account or another label changes.
 REMOTE-04	sync_settings	Stop before a ruleset write if the account or the ruleset changes.
 DIAG-01	doctor	Report drift without repair or private values.
+DIAG-02	doctor	Check the installed checkout independently of the caller and omit local filenames.
+DIAG-03	doctor	Check the complete installer link block or report an incomplete check.
 CLOUD-01	claude_cloud_setup	Preserve previous cloud settings, instructions and unrelated fields.

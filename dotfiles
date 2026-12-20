@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check the installed macOS configuration."""
+import os
 import re
 import subprocess
 import sys
@@ -82,13 +83,47 @@ def snapshot():
         return check("Isolated zsh snapshot", result.returncode == 0)
 
 
+def installer_links(text):
+    # Read the declarative body as data. A partial list could hide drift.
+    blocks = re.findall(r"^[ \t]*links\(\)[ \t]*\{[ \t]*\n(.*?)^[ \t]*\}[ \t]*$",
+                        text, re.M | re.S)
+    if len(blocks) != 1:
+        return []
+    links = []
+    targets = set()
+    for line in blocks[0].splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        match = re.fullmatch(r'link[ \t]+([\w./-]+)[ \t]+"\$HOME/([\w./-]+)"(?:[ \t]+#.*)?', line)
+        if not match:
+            return []
+        source, target = match.groups()
+        if target in targets or any(part in ("", ".", "..")
+                                    for path in (source, target) for part in path.split("/")):
+            return []
+        links.append((source, target))
+        targets.add(target)
+    return links
+
+
 def doctor():
+    # A Git hook can export another repository and index. Changing cwd alone
+    # does not detach the status or HEAD checks from that repository.
+    try:
+        for name in git("rev-parse", "--local-env-vars").splitlines():
+            os.environ.pop(name, None)
+        if not ROOT.samefile(git("rev-parse", "--show-toplevel")):
+            return check("Expected a Git checkout at the dotfiles root", False)
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return check("Cannot identify the dotfiles checkout", False)
+
     failures = 0
     try:
         installer = (ROOT / "install.sh").read_text()
     except (OSError, ValueError):
         return check("Cannot read install.sh", False)
-    links = re.findall(r'^link +(\S+) +"\$HOME/([^"]+)"$', installer, re.M)
+    links = installer_links(installer)
     if not links:
         return check("Cannot read installer links", False)
     for source, target in links:
@@ -109,9 +144,7 @@ def doctor():
     try:
         changes = git("status", "--porcelain=v1", "--untracked-files=normal")
         failures += check("Working tree" + (" has local changes" if changes else " clean"), not changes)
-        if changes:
-            print(changes)
-    except (OSError, subprocess.CalledProcessError):
+    except (OSError, ValueError, subprocess.CalledProcessError):
         failures += check("Cannot read working tree status", False)
 
     failures += snapshot()

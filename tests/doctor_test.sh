@@ -23,8 +23,8 @@ git -C "$root" config status.branch true
 git -C "$root" add shell/.zshrc tests/snapshot_test.sh
 git -C "$root" -c user.name=Fixture -c user.email="$(git config -f "$root/git/.gitconfig" user.email)" \
   commit -qm "test: initialise the doctor fixture"
-printf '*\n!dirty\n' > "$root/.git/info/exclude"
-sed -n 's/^link \([^ ]*\)  *"\$HOME\/\([^"]*\)"$/\1 \2/p' "$root/install.sh" |
+printf '*\n!private-local-path\n' > "$root/.git/info/exclude"
+sed -En 's|^[[:blank:]]*link[[:blank:]]+([^[:blank:]]+)[[:blank:]]+"\$HOME/([^"]+)"[[:blank:]]*(#.*)?$|\1 \2|p' "$root/install.sh" |
   while read -r src dst; do
     mkdir -p "$HOME/$(dirname "$dst")"
     ln -s "$root/$src" "$HOME/$dst"
@@ -55,14 +55,52 @@ for mode in test heavy; do
   grep -qx 'usage: dotfiles doctor' "$TMP/usage"
   test ! -e "$TMP/ran"
 done
+baseline=0
 if "$doctor" doctor > "$TMP/out"; then
   echo "ok   healthy installation, including unrelated app state"
 elif [ "$(grep '^WARN' "$TMP/out")" = "WARN Codex unchecked (requires Python 3.11+ or tomli)" ]; then
+  baseline=1
   echo "skip Codex comparison needs a TOML parser"
 else
   cat "$TMP/out"
   exit 1
 fi
+
+# A hook or CI job can export its own repository and temporary index.
+caller="$TMP/caller"
+git init -q -b test/caller "$caller"
+touch "$caller/private-caller-path"
+hook_status=0
+(cd "$caller" && GIT_DIR="$caller/.git" GIT_WORK_TREE="$caller" GIT_INDEX_FILE="$caller/.git/index" \
+  "$doctor" doctor) > "$TMP/hook" 2> "$TMP/hook.err" || hook_status=$?
+if [ "$hook_status" -ne "$baseline" ] || ! cmp -s "$TMP/out" "$TMP/hook"; then
+  echo "FAIL DIAG-02: inherited repository paths changed the diagnosis"
+  exit 1
+fi
+echo "ok   DIAG-02: caller repository and index do not affect the diagnosis"
+
+# Change only the formatting of a real declaration and remove its link.
+cp "$root/install.sh" "$TMP/original"
+mv "$HOME/.zprofile" "$TMP/profile-link"
+sed -E 's|^[[:blank:]]*link[[:blank:]]+shell/[.]zprofile[[:blank:]].*|  link  shell/.zprofile  "$HOME/.zprofile"  # login shell|' \
+  "$TMP/original" > "$root/install.sh"
+if "$doctor" doctor > "$TMP/reformatted" || ! grep -q '^WARN ~/.zprofile linked to shell/.zprofile$' "$TMP/reformatted"; then
+  echo "FAIL DIAG-03: missed reformatted link"
+  exit 1
+fi
+mv "$TMP/profile-link" "$HOME/.zprofile"
+
+# Unknown syntax or duplicate destinations invalidate the whole link check.
+for declaration in 'other_link shell/.zprofile "$HOME/.zprofile"' \
+  'link shell/.zprofile "$HOME/.zshrc"' 'link shell/.zprofile "$HOME/../private-local-path"'; do
+  sed -E "s|^[[:blank:]]*link[[:blank:]]+shell/[.]zprofile[[:blank:]].*|$declaration|" "$TMP/original" > "$root/install.sh"
+  if "$doctor" doctor > "$TMP/invalid" || ! grep -q '^WARN Cannot read installer links' "$TMP/invalid"; then
+    echo "FAIL DIAG-03: accepted an incomplete or ambiguous link list"
+    exit 1
+  fi
+done
+mv "$TMP/original" "$root/install.sh"
+echo "ok   DIAG-03: checks reformatted links and refuses incomplete or ambiguous declarations"
 
 mv "$HOME/.cursor/cli-config.json" "$TMP/live.json"
 ln -s "$root/cursor/cli-config.json" "$HOME/.cursor/cli-config.json"
@@ -71,7 +109,7 @@ grep -q '^WARN Cursor settings must be a regular file' "$TMP/linked"
 mv "$HOME/.cursor/cli-config.json" "$TMP/linked.json"
 mv "$TMP/live.json" "$HOME/.cursor/cli-config.json"
 
-touch "$root/dirty"
+touch "$root/private-local-path"
 ln -sfn "$root/agents/AGENTS.md" "$HOME/.zshrc"
 printf 'project_doc_max_bytes = 1\n' > "$HOME/.codex/config.toml"
 printf '{"editor": {"vimMode": "private-value"}}\n' > "$HOME/.cursor/cli-config.json"
@@ -93,7 +131,7 @@ grep -q '^WARN Cannot verify shell/.zshrc' "$TMP/missing"
 mv "$root/install.sh" "$TMP/install"
 if "$doctor" doctor > "$TMP/missing" 2>&1; then exit 1; fi
 grep -q '^WARN Cannot read install.sh' "$TMP/missing"
-if grep -q private-value "$TMP/out"; then echo "FAIL printed config values"; exit 1; fi
+if grep -Eq "private-value|private-local-path" "$TMP/out"; then echo "FAIL printed config values or local filenames"; exit 1; fi
 state > "$TMP/after"
 cmp "$TMP/before" "$TMP/after"
 echo "ok   DIAG-01: drift reported without repair or config values"

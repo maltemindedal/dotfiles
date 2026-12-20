@@ -164,7 +164,7 @@ elif [ -n "$wrong" ]; then fail "git reference: every row matches git/; fix the 
 else pass "git reference: every row matches git/"; fi
 
 # --- The manual steps and the layout match install.sh ---
-LINKS=$(sed -n 's/^link \([^ ]*\)  *"\$HOME\/\([^"]*\)"$/\1 \2/p' install.sh)   # <source> <target under ~>
+LINKS=$(sed -En 's|^[[:blank:]]*link[[:blank:]]+([^[:blank:]]+)[[:blank:]]+"\$HOME/([^"]+)"[[:blank:]]*(#.*)?$|\1 \2|p' install.sh)   # <source> <target under ~>
 listed "getting started: links every file install.sh links" \
   "$(printf '%s\n' "$LINKS" | while read -r src dst; do
     flags=-sf
