@@ -165,13 +165,18 @@ else pass "git reference: every row matches git/"; fi
 
 # --- The manual steps and the layout match install.sh ---
 LINKS=$(sed -En 's|^[[:blank:]]*link[[:blank:]]+([^[:blank:]]+)[[:blank:]]+"\$HOME/([^"]+)"[[:blank:]]*(#.*)?$|\1 \2|p' install.sh)   # <source> <target under ~>
+manual=$(sed -n '/^## 2\./,/^## 3\./p' docs/getting-started.md)
 listed "getting started: links every file install.sh links" \
   "$(printf '%s\n' "$LINKS" | while read -r src dst; do
-    flags=-sf
-    if [ -d "$src" ]; then flags=-sfn; fi
-    printf 'ln %s "$PWD/%s" ~/%s\n' "$flags" "$src" "$dst"
-  done)" \
-  "$(cat docs/getting-started.md)"
+    printf 'link_new "$PWD/%s" ~/%s\n' "$src" "$dst"
+  done)" "$manual"
+# Check the documented commands as text. Never execute arbitrary Markdown.
+if [ "$(printf '%s\n' "$manual" | sed -n 's/^.*\(ln -.*\)$/\1/p')" = 'ln -s "$1" "$2"' ] &&
+   printf '%s\n' "$manual" | grep -qF 'if [ -e "$2" ] || [ -L "$2" ]; then'; then
+  pass "HOME-05: manual links guard occupied targets and avoid force"
+else
+  fail "HOME-05: manual links must refuse existing files, directories and dangling links"
+fi
 listed "getting started: runs the same brew install as install.sh" \
   "$(sed -n 's/^[[:space:]]*\(brew install .*\)/[\1]/p' install.sh)" \
   "$(sed -n 's/^\(brew install .*\)/[\1]/p' docs/getting-started.md)"   # [ ] makes it a whole-line match
