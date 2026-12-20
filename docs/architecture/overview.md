@@ -2,7 +2,7 @@
 
 ## What this is
 
-The repository stores configuration files for zsh, PowerShell, Starship, Git, and the Claude Code, Codex and Cursor CLI agents. It has no build step or package manager. [`install.sh`](../../install.sh) creates the macOS links and merges the two agent configs that their apps also write, while the [Windows setup](../guides/windows-setup.md) uses `Copy-Item`. [Getting started](../getting-started.md) documents the macOS setup.
+The repository stores configuration files for zsh, PowerShell, Starship, Git, and the Claude Code, Codex and Cursor CLI agents. It has no build step or package manager. [`install.sh`](../../install.sh) creates the macOS links and merges the two agent configs that their apps also write, while the [Windows setup](../guides/windows-setup.md) uses `File.Copy` with overwriting disabled. [Getting started](../getting-started.md) documents the macOS setup.
 
 ## Layout
 

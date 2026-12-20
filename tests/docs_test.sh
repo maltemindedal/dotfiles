@@ -188,6 +188,15 @@ listed "architecture overview: maps every file install.sh merges" \
 listed "architecture overview: lists every file in shell/, git/, ssh/, agents/, claude/, codex/, cursor/ and github/" \
   "$(git ls-files shell git ssh agents claude codex cursor github | sed 's|.*/|  |; s/$/ /')" "$(cat docs/architecture/overview.md)"
 
+# Windows instructions must never overwrite an existing profile or Git include.
+windows=docs/guides/windows-setup.md
+if [ "$(grep -c '\[System.IO.File\]::Copy(.*\$false)$' "$windows")" -eq 5 ] &&
+   ! grep -q 'Copy-Item ' "$windows" && grep -q 'skip the copy' "$windows"; then
+  pass "Windows: all five copies refuse existing files"
+else
+  fail "Windows: preserve existing files and merge local Git settings"
+fi
+
 # --- AGENTS.md names only repo paths that exist ---
 # A backticked token shaped like a relative path (dir/file, no spaces or
 # placeholders) must exist, so an entry for a deleted file cannot linger.
