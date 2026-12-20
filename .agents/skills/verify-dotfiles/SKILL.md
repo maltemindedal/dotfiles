@@ -9,7 +9,9 @@ Surface: shell config a user installs with `./install.sh` and then lives in. The
 
 ## Helper
 
-`.agents/skills/verify-dotfiles/scripts/verify.sh <doctor|gate|lint|install|pwsh|cleanup|all>`, from anywhere in the repo. Evidence: `<name>.cmd/.stdout/.stderr/.exit` under `/tmp/dotfiles-verify/<run-id>/`. Each invocation gets a unique directory. `status.txt` records the starting commit, branch and working tree status. Use `DOTFILES_VERIFY_ROOT` to change the parent directory. Explicit `DOTFILES_VERIFY_RUN` or `DOTFILES_VERIFY_ARTIFACTS` values reuse the requested location, so choose different values for concurrent runs. The last line is `RESULT: PASS (<step>)` only when every check passed, `RESULT: PASS with SKIP (...)` when a tool was missing or a suite skipped a case, `RESULT: FAIL (...)` with exit 1 otherwise.
+`.agents/skills/verify-dotfiles/scripts/verify.sh <doctor|gate|lint|install|pwsh|cleanup|all>`, from anywhere in the repo. Evidence: `<name>.cmd/.stdout/.stderr/.exit` under `/tmp/dotfiles-verify/<run-id>/`. Each invocation gets a unique directory. `status.txt` records the starting commit, branch and working tree status. Use `DOTFILES_VERIFY_ROOT` to change the parent directory. Set `DOTFILES_VERIFY_RUN` to one directory name or `DOTFILES_VERIFY_ARTIFACTS` to a path under a trusted parent. An existing directory gets a fresh `retry.*` subdirectory. Read the `artifacts:` line for the actual location. The verifier rejects linked run directories and linked roots. Use directories you own. New evidence is private to the current account. Review and redact it before sharing.
+
+The last line is `RESULT: PASS (<step>)` only when every check passed, `RESULT: PASS with SKIP (...)` when a tool was missing or a suite skipped a case, `RESULT: FAIL (...)` with exit 1 otherwise.
 
 - `doctor` (read-only): `sh`, `zsh`, `git` present (needed); shellcheck optional.
 - `gate`: `sh tests/check.sh` (zsh -n on `.zshrc` and `.zprofile`, both gitconfigs, every `tests/*_test.sh` suite, `tests/lint.sh`). Needs exit 0, `all checks passed`, no `FAIL` line. The summary repeats skipped cases from `gate.stdout`. Takes 10 s to 2 min.

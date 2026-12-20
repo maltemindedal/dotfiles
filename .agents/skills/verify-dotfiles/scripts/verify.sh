@@ -4,24 +4,45 @@
 set -uo pipefail
 
 SELF="$(CDPATH="" cd -- "$(dirname -- "$0")" && pwd)/$(basename -- "$0")"
-ROOT="$(git -C "$(dirname "$SELF")" rev-parse --show-toplevel)"
+ROOT="$(git -C "$(dirname "$SELF")" rev-parse --show-toplevel)" || exit 1
 cd "$ROOT" || exit 1
+
+# Reserve a private directory before opening any output. A retry must never
+# truncate an earlier log or write through a link left at a known filename.
+CALLER_MASK=$(umask)
+umask 077
 BASE=${DOTFILES_VERIFY_ROOT:-/tmp/dotfiles-verify}
-if [ -n "${DOTFILES_VERIFY_ARTIFACTS:-}" ] || [ -n "${DOTFILES_VERIFY_RUN:-}" ]; then
-  ART=${DOTFILES_VERIFY_ARTIFACTS:-$BASE/$DOTFILES_VERIFY_RUN}
-  mkdir -p "$ART" || exit 1
+ART=${DOTFILES_VERIFY_ARTIFACTS:-}
+prepare_parent() {
+  [[ ! -L "$1" ]] && mkdir -p -- "$1" && [[ -O "$1" && -d "$1" ]]
+}
+if [[ -z "$ART" ]]; then
+  while [[ "$BASE" != / && "$BASE" == */ ]]; do BASE=${BASE%/}; done
+  case ${DOTFILES_VERIFY_RUN:-} in
+    .|..|*/*) echo 'Expected a single run name' >&2; exit 1 ;;
+  esac
+  prepare_parent "$BASE" || { echo "Unsafe evidence root: $BASE" >&2; exit 1; }
+  if [[ -n "${DOTFILES_VERIFY_RUN:-}" ]]; then ART="$BASE/$DOTFILES_VERIFY_RUN"; fi
+fi
+if [[ -n "$ART" ]]; then
+  while [[ "$ART" != / && "$ART" == */ ]]; do ART=${ART%/}; done
+  mkdir -p -- "$(dirname -- "$ART")" || exit 1
+  if ! mkdir -- "$ART" 2>/dev/null; then
+    [[ -d "$ART" && ! -L "$ART" && -O "$ART" ]] || { echo "Unsafe evidence directory: $ART" >&2; exit 1; }
+    ART=$(mktemp -d "$ART/retry.XXXXXXXX") || exit 1
+  fi
 else
-  mkdir -p "$BASE" || exit 1
   ART=$(mktemp -d "$BASE/$(date +%Y%m%d-%H%M%S).XXXXXXXX") || exit 1
 fi
+echo "artifacts: $ART"
 git --no-optional-locks status --porcelain=v2 --branch > "$ART/status.txt" || exit 1
 
 run() {
   local name="$1"; shift
-  printf '%q ' "$@" > "$ART/$name.cmd"; echo >> "$ART/$name.cmd"
-  "$@" > "$ART/$name.stdout" 2> "$ART/$name.stderr"
+  { printf '%q ' "$@" && echo; } > "$ART/$name.cmd" || exit 1
+  (umask "$CALLER_MASK"; "$@") > "$ART/$name.stdout" 2> "$ART/$name.stderr"
   local rc=$?
-  echo "$rc" > "$ART/$name.exit"
+  echo "$rc" > "$ART/$name.exit" || exit 1
   echo "[$name] exit=$rc  ($ART/$name.*)"
   return "$rc"
 }
@@ -31,10 +52,9 @@ expect() {
 }
 FAILED=0
 SKIPPED=0
-skip() { echo "  SKIP $1"; echo "$1" > "$ART/$2.skip"; SKIPPED=1; }
+skip() { echo "  SKIP $1"; echo "$1" > "$ART/$2.skip" || exit 1; SKIPPED=1; }
 
 doctor() {
-  echo "artifacts: $ART"
   echo "repo: $ROOT @ $(git rev-parse --short HEAD) ($(git rev-parse --abbrev-ref HEAD))"
   local t ok=0
   for t in sh zsh git; do
