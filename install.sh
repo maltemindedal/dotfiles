@@ -35,6 +35,9 @@ EOF
 REPO="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
 STAMP="$(date +%Y%m%d%H%M%S)"
 
+# Neither POSIX mv nor macOS mv -n protects every kind of destination.
+move_exclusive() { python3 -IB "$REPO/lib/move.py" "$@"; }
+
 backup() {
   # Two changes in one second can share a timestamp. A dangling link also occupies a name.
   destination="$1.$STAMP.bak"
@@ -43,7 +46,7 @@ backup() {
     suffix=$((suffix + 1))
     destination="$1.$STAMP.$suffix.bak"
   done
-  mv "$1" "$destination"
+  move_exclusive "$1" "$destination" || fail "Could not back up $1 to $destination"
   echo "backed up $1 to $destination"
 }
 
@@ -111,14 +114,10 @@ $SIGNER"
 }
 check_signing
 
-# Only undo the last backup if the target is still vacant. A dangling
-# link counts as occupied. mv -n can skip a move and still return success.
+# A concurrent target must survive even if it appears during recovery.
 restore_backup() {
   parents "$1"
-  if [ -e "$1" ] || [ -L "$1" ]; then
-    fail "Target occupied at $1. Check the backup at $destination."
-  fi
-  if ! mv -n "$destination" "$1" || [ -e "$destination" ] || [ -L "$destination" ]; then
+  if ! move_exclusive "$destination" "$1"; then
     fail "Could not restore $1. Check the backup at $destination."
   fi
   printf 'Restored %s after failed installation.\n' "$1" >&2
@@ -146,6 +145,7 @@ link() {
       fail "Review Claude settings before replacing $2 with --apply-policy."
     fi
     action=replace
+    NEEDS_MOVE=yes
   fi
   if [ "$PHASE" = check ]; then return; fi
 
@@ -216,7 +216,10 @@ merge() {
     fi
     previous=absent
     # Keep trailing newlines in the link text when comparing it after staging.
-    if [ -L "$3" ]; then previous=$(readlink "$3" && printf .); fi
+    if [ -L "$3" ]; then
+      NEEDS_MOVE=yes
+      previous=$(readlink "$3" && printf .)
+    fi
     if [ "$1" = toml ]; then COPY_TOML=$previous; else COPY_JSON=$previous; fi
   elif [ ! -f "$3" ]; then
     fail "Expected a regular file at $3"
@@ -282,10 +285,14 @@ plugins() {
 }
 
 PHASE=check
+NEEDS_MOVE=no
 plugins
 COPY_TOML='' COPY_JSON='' TOML='' JSON='' SKIPPED=''
 links
 settings
+if [ "$NEEDS_MOVE" = yes ]; then
+  move_exclusive --check || fail "Backing up existing targets needs Python 3 with exclusive rename support."
+fi
 set --
 if [ -n "$TOML" ]; then set -- "$@" toml "$REPO/$TOML" "$TOML_TARGET"; fi
 if [ -n "$JSON" ]; then set -- "$@" json "$REPO/$JSON" "$JSON_TARGET"; fi

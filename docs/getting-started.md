@@ -21,7 +21,9 @@ You can clone the repository anywhere. The rest of this tutorial uses `$PWD`, so
 
 ## 2. Link the shell, Git and agent config
 
-Before running the manual commands, move existing files, directories and links at the destinations aside. Skip links that already point at the right target. The installer backs up existing files and directories automatically. If a backup with the same timestamp exists, the installer tries `.1.bak`, `.2.bak` and so on. This also applies to merged settings. The installer checks each new link. If linking fails after a backup, it tries to restore the original file, directory or link when the path is vacant. If another file or link has appeared, it stops and reports the backup path. Check both paths before retrying.
+Before running the manual commands, move existing files, directories and links at the destinations aside. Skip links that already point at the right target. The installer backs up existing files and directories automatically. If a backup with the same timestamp exists, the installer tries `.1.bak`, `.2.bak` and so on. This also applies to merged settings. Moving an existing target aside requires Python 3 with `ctypes`. The installer checks for the helper before changing settings. Both backup and recovery use exclusive rename. If the filesystem lacks support or another writer claims the chosen name, installation stops. Check both paths before retrying. Fresh links need no helper.
+
+The installer checks each new link. If linking fails after a backup, it tries to restore the original file, directory or link when the path is vacant. If another file or link has appeared, it stops and reports the backup path. Check both paths before retrying.
 
 ```sh
 mkdir -p ~/.local/bin ~/.agents/skills ~/.claude/skills
