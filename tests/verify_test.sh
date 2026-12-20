@@ -5,10 +5,15 @@
 #
 #   sh tests/verify_test.sh
 set -eu
+# Keep direct runs from initialising or committing in a calling hook's repo.
+if [ "${1:-}" != isolated ]; then
+  exec env -i PATH="$PATH" sh "$0" isolated
+fi
 
 REPO="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+export HOME="$TMP"
 fails=0
 
 pass() { printf 'ok   %s\n' "$1"; }
@@ -120,6 +125,20 @@ fixture_verify() {
   env -i HOME="$TMP" PATH="$TMP/bin:/usr/bin:/bin" DOTFILES_VERIFY_ARTIFACTS="$TMP/art-$1" \
     bash "$fixture/verify.sh" "$1" > "$TMP/$1.out" 2>&1
 }
+# The verifier must select the checkout that contains the script.
+caller="$TMP/caller"
+git init -q -b test/caller "$caller"
+mkdir "$caller/tests"
+echo 'echo wrong-checkout > ran' > "$caller/tests/check.sh"
+if env -i HOME="$TMP" PATH="$TMP/bin:/usr/bin:/bin" GIT_DIR="$caller/.git" \
+  GIT_WORK_TREE="$caller" GIT_INDEX_FILE="$caller/.git/index" \
+  DOTFILES_VERIFY_ARTIFACTS="$TMP/art-hook" bash "$fixture/verify.sh" gate > "$TMP/hook.out" 2>&1 &&
+  [ ! -e "$caller/ran" ] && grep -q 'missing jq' "$TMP/hook.out"; then
+  pass "VERIFY-01: verifier ignores the calling hook's checkout and index"
+else
+  fail "VERIFY-01: verifier used the calling hook's checkout or index"
+fi
+
 if fixture_verify gate && grep -q '^RESULT: PASS with SKIP (gate)' "$TMP/gate.out" &&
   grep -q 'missing jq' "$TMP/gate.out" && grep -q 'optional: missing tool' "$TMP/gate.out"; then
   pass "verify.sh: reports each skipped case in a successful gate"

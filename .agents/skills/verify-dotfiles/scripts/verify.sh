@@ -3,6 +3,14 @@
 # Usage: verify.sh <doctor|gate|lint|install|pwsh|cleanup|all>
 set -uo pipefail
 
+# Hooks export repository paths and an index that can override even git -C.
+git_vars=$(git rev-parse --local-env-vars) || exit 1
+while IFS= read -r name; do
+  case $name in GIT_*) unset "$name" ;; esac
+done <<EOF
+$git_vars
+EOF
+
 SELF="$(CDPATH="" cd -- "$(dirname -- "$0")" && pwd)/$(basename -- "$0")"
 ROOT="$(git -C "$(dirname "$SELF")" rev-parse --show-toplevel)" || exit 1
 cd "$ROOT" || exit 1

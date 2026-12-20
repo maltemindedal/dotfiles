@@ -13,3 +13,4 @@ DIAG-01	doctor	Report drift without repair or private values.
 DIAG-02	doctor	Check the installed checkout independently of the caller and omit local filenames.
 DIAG-03	doctor	Check the complete installer link block or report an incomplete check.
 CLOUD-01	claude_cloud_setup	Preserve previous cloud settings, instructions and unrelated fields.
+VERIFY-01	verify	Run verification in the intended checkout even when Git exports a different worktree.

@@ -6,6 +6,10 @@
 #
 #   sh tests/gitconfig_test.sh
 set -eu
+# Keep direct runs from initialising or committing in a calling hook's repo.
+if [ "${1:-}" != isolated ]; then
+  exec env -i PATH="$PATH" sh "$0" isolated
+fi
 
 REPO="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
