@@ -7,11 +7,20 @@ description: Verify the macOS/Windows dotfiles (zsh, Git config, install.sh, Pow
 
 Surface: shell config a user installs with `./install.sh` and then lives in. There is no app to launch; the "drive" is the test suites (they install into a temp `$HOME` with stub `git`/`brew` and start zsh under `env -i`) plus the checks AGENTS.md lists for files the gate misses.
 
+## Local checks
+
+- For a quick gate, run `sh tests/check.sh`. Inspect failures and any `skip` lines.
+- For complete coverage, put `shellcheck` and `pwsh` on PATH and run `VERIFY_STRICT=1 .agents/skills/verify-dotfiles/scripts/verify.sh all`. If you use the Docker commands in AGENTS.md instead, record their results separately. The native run still shows the skips.
+
+On macOS a sandbox can cause Git to print a `DARWIN_USER_TEMP_DIR` warning on stderr and fail installer assertions. A blocked private agent socket skips signing. Keep stderr and the assertions intact. Rerun the same revision in an approved local environment with temporary directory access and a private test socket. Follow SECURITY.md for isolation.
+
 ## Helper
 
 `.agents/skills/verify-dotfiles/scripts/verify.sh <doctor|gate|lint|install|pwsh|cleanup|all>`, from anywhere in the repo. Evidence: `<name>.cmd/.stdout/.stderr/.exit` under `/tmp/dotfiles-verify/<run-id>/`. The verifier and the gate clear repository-specific Git variables from the calling shell before selecting the checkout or running tests. Each invocation gets a unique directory. `status.txt` records the starting commit, branch and working tree status. Use `DOTFILES_VERIFY_ROOT` to change the parent directory. Set `DOTFILES_VERIFY_RUN` to one directory name or `DOTFILES_VERIFY_ARTIFACTS` to a path under a trusted parent. An existing directory gets a fresh `retry.*` subdirectory. Read the `artifacts:` line for the actual location. The verifier rejects linked run directories and linked roots. Use directories you own. New evidence is private to the current account. Review and redact it before sharing.
 
-The last line is `RESULT: PASS (<step>)` only when every check passed, `RESULT: PASS with SKIP (...)` when a tool was missing or a suite skipped a case, `RESULT: FAIL (...)` with exit 1 otherwise.
+`RESULT: PASS (<step>)` means every requested check passed. With `VERIFY_STRICT` unset or set to `0`, skips alone give `RESULT: PASS with SKIP (...)` and exit 0. With `VERIFY_STRICT=1` they give `RESULT: INCOMPLETE (...)` and exit 1. Other values give usage and exit 2. Strict mode covers the requested step only, so strict `gate` does not require the separate `lint` and `pwsh` steps.
+
+A failed check always takes precedence with `RESULT: FAIL (...)` and exit 1. Report failures and skips separately. Read `*.skip` for reasons and `gate.stdout` for the affected suites.
 
 - `doctor` (read-only): `sh`, `zsh`, `git` present (needed); shellcheck optional.
 - `gate`: `sh tests/check.sh` (zsh -n on `.zshrc` and `.zprofile`, both gitconfigs, every `tests/*_test.sh` suite, `tests/lint.sh`). Needs exit 0, `all checks passed`, no `FAIL` line. The summary repeats notes and skipped cases from `gate.stdout`. Notes are informational. Takes 10 s to 2 min.
