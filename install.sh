@@ -65,15 +65,51 @@ parents() {
   done
 }
 
-for file in "$HOME/.ssh/allowed_signers" "$HOME/.gitconfig.local"; do
-  parents "$file"
-  [ ! -L "$file" ] && { [ ! -e "$file" ] || [ -f "$file" ]; } ||
-    fail "Expected a regular file at $file"
-done
-if [ -f "$HOME/.gitconfig.local" ]; then
-  git config -f "$HOME/.gitconfig.local" --includes -l >/dev/null ||
-    fail "Could not read ~/.gitconfig.local and its includes."
-fi
+# Read only the specified files even if the old ~/.gitconfig is malformed.
+read_config() { GIT_CONFIG_GLOBAL=/dev/null git config -f "$@"; }
+
+SIGNERS="$HOME/.ssh/allowed_signers"
+EMAIL="$(read_config "$REPO/git/.gitconfig" user.email)"
+KEY="$(read_config "$REPO/git/.gitconfig" user.signingkey)"
+SIGNER="$EMAIL namespaces=\"git\" ${KEY#key::}"
+LOCAL="$HOME/.gitconfig.local"
+
+signing_path() {
+  parents "$1"
+  [ ! -L "$1" ] && { [ ! -e "$1" ] || [ -f "$1" ]; } ||
+    fail "Expected a regular file at $1"
+}
+
+check_signing() {
+  signing_path "$SIGNERS"
+  signing_path "$LOCAL"
+  seed_path=yes
+  if [ -f "$LOCAL" ]; then
+    read_config "$LOCAL" --includes -l >/dev/null ||
+      fail "Could not read ~/.gitconfig.local and its includes."
+    if read_config "$LOCAL" --includes --get gpg.ssh.allowedSignersFile >/dev/null; then
+      seed_path=no
+    else
+      [ "$?" -eq 1 ] || fail "Could not check gpg.ssh.allowedSignersFile in $LOCAL"
+    fi
+  fi
+
+  # A failed read must never look like a missing signer or a newline.
+  addition=$SIGNER
+  if [ -s "$SIGNERS" ]; then
+    if grep -xF -- "$SIGNER" "$SIGNERS" >/dev/null; then
+      addition=''
+    else
+      [ "$?" -eq 1 ] || fail "Could not read $SIGNERS"
+      last=$(tail -c 1 "$SIGNERS") || fail "Could not read the last byte of $SIGNERS"
+      if [ -n "$last" ]; then
+        addition="
+$SIGNER"
+      fi
+    fi
+  fi
+}
+check_signing
 
 link() {
   if [ "$PHASE" = check ]; then
@@ -237,23 +273,19 @@ links
 
 # allowed_signers also holds lines this repo does not track, so append the
 # signer from git/.gitconfig and never replace the file.
-SIGNERS="$HOME/.ssh/allowed_signers"
-EMAIL="$(git config -f "$REPO/git/.gitconfig" user.email)"
-KEY="$(git config -f "$REPO/git/.gitconfig" user.signingkey)"
-SIGNER="$EMAIL namespaces=\"git\" ${KEY#key::}"
-if [ -f "$SIGNERS" ] && grep -qxF -- "$SIGNER" "$SIGNERS"; then
-  printf '%-45s <- %s (already there)\n' "$SIGNERS" "$EMAIL"
-else
-  if [ -s "$SIGNERS" ] && [ -n "$(tail -c 1 "$SIGNERS")" ]; then echo >> "$SIGNERS"; fi
-  printf '%s\n' "$SIGNER" >> "$SIGNERS"
+check_signing
+if [ -n "$addition" ]; then
+  signing_path "$SIGNERS"
+  printf '%s\n' "$addition" >> "$SIGNERS"
   printf '%-45s <- %s (added)\n' "$SIGNERS" "$EMAIL"
+else
+  printf '%-45s <- %s (already there)\n' "$SIGNERS" "$EMAIL"
 fi
 
-LOCAL="$HOME/.gitconfig.local"
-if git config -f "$LOCAL" --includes --get gpg.ssh.allowedSignersFile >/dev/null; then
+if [ "$seed_path" = no ]; then
   printf '%-45s <- gpg.ssh.allowedSignersFile (kept)\n' "$LOCAL"
 else
-  [ "$?" -eq 1 ] || fail "Could not check gpg.ssh.allowedSignersFile in $LOCAL"
+  signing_path "$LOCAL"
   # shellcheck disable=SC2088  # git expands ~/ in this path itself
   git config -f "$LOCAL" gpg.ssh.allowedSignersFile '~/.ssh/allowed_signers'
   printf '%-45s <- gpg.ssh.allowedSignersFile (set)\n' "$LOCAL"

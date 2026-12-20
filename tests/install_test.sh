@@ -289,9 +289,44 @@ echo '[broken' > "$H/host.inc"
 refuse "GIT-03: invalid included config"
 H=$(new_home lookup-error)
 printf '%s\n' '[gpg "ssh"]' '    allowedSignersFile = /custom/signers' > "$H/.gitconfig.local"
-cp "$H/.gitconfig.local" "$H.local"
-check "GIT-03: stops on a failed lookup" status_is 1 run_install "$H"
-check "GIT-03: a failed lookup cannot reset an override" cmp -s "$H/.gitconfig.local" "$H.local"
+refuse "GIT-03: failed lookup cannot reset an override"
+
+# Fail reads independently of permissions, including when tests run as root.
+mkdir "$TMP/signing-stubs"
+cat > "$TMP/signing-stubs/grep" <<'STUB'
+#!/bin/sh
+case "$HOME:$*" in */signer-read:*allowed_signers) exit 2 ;; esac
+exec /usr/bin/grep "$@"
+STUB
+cat > "$TMP/signing-stubs/tail" <<'STUB'
+#!/bin/sh
+case "$HOME:$*" in */signer-tail:*allowed_signers) exit 1 ;; esac
+exec /usr/bin/tail "$@"
+STUB
+cat > "$TMP/signing-stubs/ln" <<'STUB'
+#!/bin/sh
+# A different writer can introduce a link after preflight.
+case "$HOME:$*" in
+  */signer-link:*/*.ssh/config) /bin/ln -s "$HOME/other" "$HOME/.ssh/allowed_signers" ;;
+  */local-link:*/*.ssh/config) /bin/ln -s "$HOME/other" "$HOME/.gitconfig.local" ;;
+esac
+exec /bin/ln "$@"
+STUB
+chmod +x "$TMP/signing-stubs/"*
+BIN="$TMP/signing-stubs:$TMP/stubs"
+for scenario in read tail; do
+  H=$(new_home "signer-$scenario")
+  mkdir "$H/.ssh"
+  printf '%s' '# local entry' > "$H/.ssh/allowed_signers"
+  refuse "GIT-04: signer $scenario error"
+done
+for scenario in signer local; do
+  H=$(new_home "$scenario-link")
+  echo '# local entry' > "$H/other"
+  check "GIT-04: rejects a late $scenario link" status_is 1 run_install "$H"
+  check "GIT-04: preserves the $scenario link target" files_are '# local entry' "$H/other"
+done
+BIN="$TMP/stubs"
 
 # --- SSH signing setup keeps what is already there ---
 H=$(new_home signers)

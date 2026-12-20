@@ -6,6 +6,7 @@ AUTH-01	install	Require explicit approval before replacing existing policy.
 GIT-01	signing	Sign with the selected identity and verify with the configured signers.
 GIT-02	gitconfig	Preserve neighbouring files and the original commit message on filter failure.
 GIT-03	install	Preserve active Git signers file overrides and stop on config read errors.
+GIT-04	install	Stop on signer read errors and recheck signing paths before writing.
 SHELL-01	snapshot	Keep snapshots quiet and skip interactive tools, plugins and completions.
 REMOTE-01	sync_settings	Make no writes after incomplete discovery.
 REMOTE-02	sync_labels	Reject ambiguous repository, account and label data before writing.
