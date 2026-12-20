@@ -98,18 +98,39 @@ link agents/AGENTS.md       "$HOME/.codex/AGENTS.md"
 link ssh/config             "$HOME/.ssh/config"
 }
 
+# Verify the copy before moving a previous link. No parser is needed here.
+copy_settings() (
+  parent=${2%/*}
+  mkdir -p "$parent"
+  umask 077
+  stage=$(mktemp -d "$parent/.dotfiles-XXXXXXXX")
+  candidate="$stage/${2##*/}"
+  trap 'rm -f "$candidate"; rmdir "$stage"' EXIT
+  cp "$REPO/$1" "$candidate" || fail "Could not stage $2"
+  chmod 600 "$candidate"
+  cmp -s "$REPO/$1" "$candidate" || fail "Could not verify $2"
+
+  if [ "$3" != absent ]; then
+    [ -L "$2" ] && [ "$(readlink "$2" && printf .)" = "$3" ] ||
+      fail "Settings link changed during installation: $2"
+    backup "$2"
+  fi
+  # The directory form of ln reserves the exact basename without clobbering
+  # a file that arrived after preflight. The trap drops the staging name.
+  if ! ln "$candidate" "$parent/"; then
+    if [ "$3" != absent ] && [ ! -e "$2" ] && [ ! -L "$2" ]; then
+      mv -n "$destination" "$2"
+    fi
+    fail "Could not publish $2"
+  fi
+  printf '%-45s <- %s (copied)\n' "$2" "$1"
+)
+
 # Collect existing files for a single preflight. Clean installs need no parser.
 merge() {
   if [ "$PHASE" = copy ]; then
     [ -n "$4" ] || return 0
-    mkdir -p "$(dirname "$3")"
-    if [ -e "$3" ] || [ -L "$3" ]; then
-      [ -L "$3" ] || fail "Target appeared during installation: $3"
-      backup "$3"
-    fi
-    (umask 077 && cp -n "$REPO/$2" "$3")
-    cmp -s "$REPO/$2" "$3" || fail "Could not copy $3"
-    printf '%-45s <- %s (copied)\n' "$3" "$2"
+    copy_settings "$2" "$3" "$4"
     return
   fi
   [ -f "$REPO/$2" ] || fail "Missing source $2"
@@ -118,7 +139,10 @@ merge() {
     if [ "$1" = json ] && [ -L "$3" ] && [ "$POLICY" != yes ]; then
       fail "Review the Cursor link before replacing $3 with --apply-policy."
     fi
-    if [ "$1" = toml ]; then COPY_TOML=yes; else COPY_JSON=yes; fi
+    previous=absent
+    # Keep trailing newlines in the link text when comparing it after staging.
+    if [ -L "$3" ]; then previous=$(readlink "$3" && printf .); fi
+    if [ "$1" = toml ]; then COPY_TOML=$previous; else COPY_JSON=$previous; fi
   elif [ ! -f "$3" ]; then
     fail "Expected a regular file at $3"
   elif cmp -s "$REPO/$2" "$3"; then

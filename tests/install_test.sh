@@ -342,6 +342,62 @@ check "no jq: leaves the Cursor CLI config unchanged" files_are '{"version": 1}'
 check "no jq: still installs the Codex config" grep -qx 'project_doc_max_bytes = 65536' "$H/.codex/config.toml"
 INSTALL="$REPO/install.sh"
 
+# Fail or race the copy after preflight. Use the same entry point as a fresh install.
+mkdir "$TMP/copy-stubs"
+cat > "$TMP/copy-stubs/cp" <<'STUB'
+#!/bin/sh
+for target do :; done
+case $HOME in
+  */copy-short) echo partial > "$target"; exit 1 ;;
+  */copy-wrong) echo partial > "$target"; exit 0 ;;
+  */copy-race)
+    echo concurrent > "$HOME/.codex/config.toml"
+    ;;
+  */copy-changed)
+    /bin/ln -sfn changed "$HOME/.codex/config.toml"
+    ;;
+  */copy-cursor)
+    case $target in */cli-config.json) echo partial > "$target"; exit 1 ;; esac
+    ;;
+esac
+exec /bin/cp "$@"
+STUB
+cat > "$TMP/copy-stubs/ln" <<'STUB'
+#!/bin/sh
+case $HOME in */copy-publish) exit 1 ;; esac
+exec /bin/ln "$@"
+STUB
+chmod +x "$TMP/copy-stubs/cp" "$TMP/copy-stubs/ln"
+BIN="$TMP/copy-stubs:$TMP/stubs"
+for scenario in short wrong; do
+  H=$(new_home "copy-$scenario")
+  check "HOME-02: rejects a $scenario copy" status_is 1 run_install "$H"
+  check "HOME-02: no partial settings or staging files" empty_dir "$H/.codex"
+done
+H=$(new_home copy-race)
+check "HOME-02: refuses a concurrent creation" status_is 1 run_install "$H"
+check "HOME-02: keeps the concurrent file" files_are concurrent "$H/.codex/config.toml"
+H=$(new_home copy-changed)
+mkdir "$H/.codex"
+ln -s previous "$H/.codex/config.toml"
+check "HOME-02: rejects a changed link" status_is 1 run_install "$H"
+check "HOME-02: leaves the changed link in place" test "$(readlink "$H/.codex/config.toml" || true)" = changed
+H=$(new_home copy-publish)
+mkdir "$H/.codex"
+ln -s previous "$H/.codex/config.toml"
+check "HOME-02: failed publication" status_is 1 run_install "$H"
+check "HOME-02: restores the old link" test "$(readlink "$H/.codex/config.toml" || true)" = previous
+H=$(new_home copy-cursor)
+mkdir "$H/.cursor"
+ln -s previous "$H/.cursor/cli-config.json"
+check "HOME-02: failed approved copy" status_is 1 run_install "$H" --apply-policy
+check "HOME-02: previous Cursor link still in place" test "$(readlink "$H/.cursor/cli-config.json" || true)" = previous
+BIN="$TMP/stubs"
+check "HOME-02: retry after a failed copy" run_install "$H" --apply-policy
+check "HOME-02: exact Cursor copy after retry" cmp -s "$REPO/cursor/cli-config.json" "$H/.cursor/cli-config.json"
+check "HOME-02: private copy" test "$(ls -l "$H/.cursor/cli-config.json" | cut -c1-10)" = -rw-------
+check "HOME-02: retry preserves original link" test -L "$H"/.cursor/cli-config.json.*.bak
+
 # --- Existing symlinks are replaced ---
 H=$(new_home relink)
 mkdir -p "$H/.config"
