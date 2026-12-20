@@ -96,4 +96,4 @@ grep -q '^WARN Cannot read install.sh' "$TMP/missing"
 if grep -q private-value "$TMP/out"; then echo "FAIL printed config values"; exit 1; fi
 state > "$TMP/after"
 cmp "$TMP/before" "$TMP/after"
-echo "ok   drift reported without repair or config values"
+echo "ok   DIAG-01: drift reported without repair or config values"

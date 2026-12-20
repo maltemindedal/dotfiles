@@ -61,5 +61,5 @@ body:
     id: output
     attributes:
       label: Output
-      description: Error messages or terminal output.
+      description: Redact secrets, tokens, personal paths and private settings before sharing output.
       render: shell

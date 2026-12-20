@@ -81,6 +81,25 @@ AGENTS.md                             guidelines for agents working in this repo
 
 **Signing setup without the private key.** `install.sh` appends the signer line built from `git/.gitconfig` to `~/.ssh/allowed_signers` instead of linking that file, because it also holds lines the repo does not track. At startup, zsh asks the agent for public identities. When the agent responds, one Git config read checks the expected literal key, including local overrides. This avoids skipping the keychain load when only an unrelated identity is present. The installer never creates or fetches a key. It prints a notice when `~/.ssh/id_ed25519_git` is missing.
 
+## Verification and release
+
+The [safety contracts](../../tests/contracts.tsv) link stable IDs to focused tests. The gate checks the mapping. The individual suites exercise behaviour. Contributors run the gate locally on each change and record it on each PR. There is no nightly job. On dependency changes, repeat affected native checks in a disposable environment. Before activation, verify a second install, recovery, shell startup and signing. Review separate delivery paths independently.
+
+```mermaid
+flowchart TD
+    A[Unlinked workspace] --> B[Offline gate and owner review]
+    B --> C[Stable macOS checkout]
+    C --> D[Live links]
+    C --> E[Approved settings merge]
+    E --> F[Doctor and recovery check]
+    D --> F
+    B --> G[Windows copies]
+    B --> H[Cloud script copy]
+    B --> I[GitHub preview]
+    I --> J[Approved single repository]
+    J --> K[Read back changes]
+```
+
 ## Git identity and signing flow
 
 ```mermaid

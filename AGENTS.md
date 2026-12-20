@@ -2,6 +2,12 @@
 
 Personal zsh, Git, SSH, Starship, PowerShell, Claude Code, Codex and Cursor CLI config. On macOS `install.sh` symlinks it into `$HOME` and merges the Codex and Cursor CLI files, so this repo is the owner's live setup. Every change must keep shell startup at exit 0 with none of the optional tools installed, keep Git identity and signing working, and never lose a user file.
 
+## Agent boundaries
+
+Use the [security policy](SECURITY.md) for execution isolation. A temporary home protects fixtures from accidents. It cannot contain arbitrary code. Reserve activation, agent policy changes and remote writes for explicit owner approval. When work overlaps, agree a single editor for each shared contract and rerun checks after integration.
+
+`tests/contracts.tsv` maps safety requirements to cases. Keep IDs stable. Update the assertion and contract together. A marker alone cannot establish behaviour.
+
 ## Commands
 
 There is no CI. `sh tests/check.sh` is the whole gate before every commit and PR. It runs `zsh -n` on `shell/.zshrc` and `shell/.zprofile`, `git config -l` on both gitconfigs, every `tests/*_test.sh` suite and `tests/lint.sh`, then prints `ok` or `FAIL` per check and exits 1 on any failure.

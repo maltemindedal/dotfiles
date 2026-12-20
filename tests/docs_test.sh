@@ -197,6 +197,18 @@ else
   fail "Windows: preserve existing files and merge local Git settings"
 fi
 
+# Map stable requirement IDs to focused regression cases.
+if ! awk -F '\t' 'NF != 3 || $1 !~ /^[A-Z]+-[0-9][0-9]$/ || seen[$1]++ ||
+    $2 !~ /^[a-z_]+$/ || !$3 { exit 1 } END { if (!NR) exit 1 }' tests/contracts.tsv; then
+  fail "contracts: expected unique IDs, suite names and descriptions"
+else
+  while IFS="$(printf '\t')" read -r id suite description; do
+    if ! grep -qF "$id:" "tests/${suite}_test.sh"; then
+      fail "contracts: $suite has no case for $id ($description)"
+    fi
+  done < tests/contracts.tsv
+fi
+
 # --- AGENTS.md names only repo paths that exist ---
 # A backticked token shaped like a relative path (dir/file, no spaces or
 # placeholders) must exist, so an entry for a deleted file cannot linger.

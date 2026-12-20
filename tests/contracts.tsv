@@ -1,0 +1,8 @@
+HOME-01	settings	Preserve the original and earlier backups across interruption and retry.
+CFG-01	install	Change only the owned root integer and preserve unrelated TOML text.
+CFG-02	install	Reject ambiguous settings before modifying the home.
+AUTH-01	install	Require explicit approval before replacing existing policy.
+GIT-01	signing	Sign with the selected identity and verify with the configured signers.
+SHELL-01	snapshot	Keep non-interactive shell snapshots quiet.
+REMOTE-01	sync_settings	Make no writes after incomplete discovery.
+DIAG-01	doctor	Report drift without repair or private values.
