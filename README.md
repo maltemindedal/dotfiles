@@ -101,4 +101,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions and verification steps.
 
 ## License
 
-Released under the [MIT License](LICENSE).
+The project uses the [MIT licence](LICENSE). The [Starship v1.27.0 plain-text-symbols preset](https://github.com/starship/starship/blob/v1.27.0/docs/public/presets/toml/plain-text-symbols.toml) in `shell/starship.toml` and its test fixture carry the [Starship ISC licence](LICENSE.starship). The [Code of Conduct](CODE_OF_CONDUCT.md) includes its own attribution and licence.

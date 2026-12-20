@@ -46,7 +46,7 @@ There is no CI. `sh tests/check.sh` is the whole gate before every commit and PR
 - **Shell scripts** are POSIX `sh` with `set -eu` and must run under macOS `/bin/sh` (bash 3.2) and Debian's dash. In `install.sh`, check arguments before any side effect, and move a file already at a target to `<name>.<timestamp>.bak`, never delete it.
 - **Prose** is British English (behaviour, initialise, colour; US spelling only in code identifiers such as `list-colors`), in short active sentences, with no em dashes.
 - **Check external facts before writing them.** Confirm a tool's flags or behaviour against upstream docs or by running it.
-- **Vendored files stay verbatim.** `shell/starship.toml` is Starship's plain-text-symbols preset (pinned at `tests/fixtures/starship-plain-text-symbols.toml`), then a marker line and the `claude_cost` and `claude_model` symbols. `tests/starship_test.sh` fails on any other change. To refresh it, update the fixture with `starship preset plain-text-symbols`, then the file. `CODE_OF_CONDUCT.md` is Contributor Covenant 3.0 with only the reporting contact filled in.
+- **Vendored files stay verbatim.** `shell/starship.toml` is Starship's plain-text-symbols preset (pinned at `tests/fixtures/starship-plain-text-symbols.toml`), then a marker line and the `claude_cost` and `claude_model` symbols. `tests/starship_test.sh` fails on any other change. To refresh it, update the fixture with `starship preset plain-text-symbols`, then the file. Verify the source revision and refresh `LICENSE.starship` and the README reference together. `CODE_OF_CONDUCT.md` is Contributor Covenant 3.0 with only the reporting contact filled in.
 - Record a non-obvious design choice in the Design decisions section of `docs/architecture/overview.md`.
 
 ## Gotchas
