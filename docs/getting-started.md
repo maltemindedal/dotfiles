@@ -21,25 +21,45 @@ You can clone the repository anywhere. The rest of this tutorial uses `$PWD`, so
 
 ## 2. Link the shell, Git and agent config
 
-Before running the manual commands, move existing files, directories and links at the destinations aside. Skip links that already point at the right target. The installer backs up existing files and directories automatically. If a backup with the same timestamp exists, the installer tries `.1.bak`, `.2.bak` and so on. This also applies to merged settings. The installer checks each new link. If linking fails after a backup, it tries to restore the original file, directory or link when the path is vacant. If another file or link has appeared, it stops and reports the backup path. Check both paths before retrying.
+Run the manual block from the checkout after reviewing the agent policies. It skips links to the intended files and stops at other occupied destinations, including dangling links. Earlier links can remain. Inspect any conflict, keep a private backup under an unused name and rerun the block when ready.
+
+The installer backs up existing files and directories automatically. If a backup with the same timestamp exists, the installer tries `.1.bak`, `.2.bak` and so on. This also applies to merged settings. Moving an existing target aside requires Python 3 with `ctypes`. The installer checks for the helper before changing settings. Both backup and recovery use exclusive rename. If the filesystem lacks support or another writer claims the chosen name, installation stops. Check both paths before retrying. Fresh links need no helper.
+
+The installer checks each new link. If linking fails after a backup, it tries to restore the original file, directory or link when the path is vacant. If another file or link has appeared, it stops and reports the backup path. Check both paths before retrying.
 
 ```sh
-mkdir -p ~/.local/bin ~/.agents/skills ~/.claude/skills
-ln -sf "$PWD/dotfiles" ~/.local/bin/dotfiles
-ln -sfn "$PWD/.agents/skills/resolve-issue" ~/.agents/skills/resolve-issue
-ln -sfn "$PWD/.agents/skills/resolve-issue" ~/.claude/skills/resolve-issue
-ln -sf "$PWD/shell/.zshrc" ~/.zshrc
-ln -sf "$PWD/shell/.zprofile" ~/.zprofile
-mkdir -p ~/.config && ln -sf "$PWD/shell/starship.toml" ~/.config/starship.toml
-ln -sf "$PWD/git/.gitconfig" ~/.gitconfig
-ln -sf "$PWD/git/.gitignore_global" ~/.gitignore_global
-mkdir -p ~/.claude ~/.codex
-ln -sf "$PWD/claude/settings.json" ~/.claude/settings.json
-ln -sf "$PWD/agents/AGENTS.md" ~/.claude/CLAUDE.md
-ln -sf "$PWD/agents/AGENTS.md" ~/.codex/AGENTS.md
-[ -d ~/.ssh ] || mkdir -m 700 ~/.ssh
-chmod go-w "$PWD/ssh/config"
-ln -sf "$PWD/ssh/config" ~/.ssh/config
+(
+  set -eu
+  for dir in ~/.local ~/.local/bin ~/.agents ~/.agents/skills ~/.claude ~/.claude/skills ~/.config ~/.codex ~/.ssh; do
+    if [ -L "$dir" ]; then
+      printf 'Check linked directory %s\n' "$dir" >&2
+      exit 1
+    fi
+  done
+  link_new() {
+    if [ -L "$2" ] && [ "$1" -ef "$2" ]; then return 0; fi
+    if [ -e "$2" ] || [ -L "$2" ]; then
+      printf 'Already occupied %s\n' "$2" >&2
+      exit 1
+    fi
+    ln -s "$1" "$2"
+  }
+  mkdir -p ~/.local/bin ~/.agents/skills ~/.claude/skills ~/.config ~/.codex
+  link_new "$PWD/dotfiles" ~/.local/bin/dotfiles
+  link_new "$PWD/.agents/skills/resolve-issue" ~/.agents/skills/resolve-issue
+  link_new "$PWD/.agents/skills/resolve-issue" ~/.claude/skills/resolve-issue
+  link_new "$PWD/shell/.zshrc" ~/.zshrc
+  link_new "$PWD/shell/.zprofile" ~/.zprofile
+  link_new "$PWD/shell/starship.toml" ~/.config/starship.toml
+  link_new "$PWD/git/.gitconfig" ~/.gitconfig
+  link_new "$PWD/git/.gitignore_global" ~/.gitignore_global
+  link_new "$PWD/claude/settings.json" ~/.claude/settings.json
+  link_new "$PWD/agents/AGENTS.md" ~/.claude/CLAUDE.md
+  link_new "$PWD/agents/AGENTS.md" ~/.codex/AGENTS.md
+  [ -d ~/.ssh ] || mkdir -m 700 ~/.ssh
+  chmod go-w "$PWD/ssh/config"
+  link_new "$PWD/ssh/config" ~/.ssh/config
+)
 ```
 
 `ssh/config` makes every SSH connection use `~/.ssh/id_ed25519_git`, add it to the agent on first use and keep its passphrase in the login keychain. ssh refuses a config that group or others can write, hence the `chmod`.

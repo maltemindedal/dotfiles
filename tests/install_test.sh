@@ -599,6 +599,49 @@ check "existing: reports each backup" [ "$(count 'backed up' "$H.out")" -eq 8 ]
 check "existing: rerun makes no further backups" run_install "$H"
 check "existing: rerun reports no backups" [ "$(count 'backed up' "$H.out")" -eq 0 ]
 
+# Simulate a writer taking the selected backup name just before the move.
+mkdir "$TMP/backup-stubs"
+cat > "$TMP/backup-stubs/mv" <<'STUB'
+#!/bin/sh
+case "$HOME" in */no-move) exit 1 ;; esac
+for target do :; done
+case "$target" in
+  "$HOME"/.zshrc.*.bak)
+    case "$HOME" in
+      */arrival-file) echo concurrent > "$target" ;;
+      */arrival-link) ln -s elsewhere "$target" ;;
+      */arrival-dir) mkdir "$target" ;;
+    esac
+    ;;
+esac
+case $0 in
+  */python3) exec "$(dirname "$0")/real-python" "$@" ;;
+  *) exec /bin/mv "$@" ;;
+esac
+STUB
+chmod +x "$TMP/backup-stubs/mv"
+if command -v python3 >/dev/null; then
+  ln -s "$(command -v python3)" "$TMP/backup-stubs/real-python"
+  ln -s mv "$TMP/backup-stubs/python3"
+fi
+BIN="$TMP/backup-stubs:$TMP/stubs"
+H=$(new_home no-move)
+echo original > "$H/.zshrc"
+refuse "HOME-04: unavailable backup helper"
+for scenario in file link dir; do
+  H=$(new_home "arrival-$scenario")
+  echo original > "$H/.zshrc"
+  check "HOME-04: stop on a late $scenario" status_is 1 run_install "$H"
+  check "HOME-04: keep the original in place after a late $scenario" files_are original "$H/.zshrc"
+  check "HOME-04: never claim a skipped backup" test "$(count 'backed up' "$H.out")" -eq 0
+  case "$scenario" in
+    file) check "HOME-04: preserve the concurrent file" files_are concurrent "$H"/.zshrc.*.bak ;;
+    link) check "HOME-04: preserve the dangling link" test "$(readlink "$H"/.zshrc.*.bak || true)" = elsewhere ;;
+    dir) check "HOME-04: never move inside a new directory" empty_dir "$H"/.zshrc.*.bak ;;
+  esac
+done
+BIN="$TMP/stubs"
+
 # A second backup within the same second must leave every earlier file intact.
 if [ "$parser" = yes ]; then
 H=$(new_home collision)
