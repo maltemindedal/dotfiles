@@ -4,6 +4,7 @@ CFG-01	install	Change only the owned root integer and preserve unrelated TOML te
 CFG-02	install	Reject ambiguous settings before modifying the home.
 AUTH-01	install	Require explicit approval before replacing existing policy.
 GIT-01	signing	Sign with the selected identity and verify with the configured signers.
+GIT-02	gitconfig	Preserve neighbouring files and the original commit message on filter failure.
 SHELL-01	snapshot	Keep snapshots quiet and skip interactive tools, plugins and completions.
 REMOTE-01	sync_settings	Make no writes after incomplete discovery.
 REMOTE-02	sync_labels	Reject ambiguous repository, account and label data before writing.

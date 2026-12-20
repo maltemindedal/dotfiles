@@ -1,8 +1,8 @@
 #!/bin/sh
 # The commit-msg hook in git/.gitconfig strips Cursor's attribution trailers and
 # keeps every other line. Each case commits in a fresh repo with git/.gitconfig as
-# the global config, signing off and no ~/.gitconfig.local. Needs Git 2.54 or
-# later for hooks set in config; skips on older Git.
+# the global config, signing off and no ~/.gitconfig.local. The direct cases run
+# on older Git too. Only Git 2.54 or later runs the hook during a commit.
 #
 #   sh tests/gitconfig_test.sh
 set -eu
@@ -29,8 +29,37 @@ git init -q "$TMP/repo"
 cd "$TMP/repo"
 git config commit.gpgsign false
 
+# Exercise the exact command even on Git versions without config hooks.
+hook=$(git config --get hook.strip-cursor-trailer.command)
+filter_message() { sh -c "$hook \"\$@\"" sh "$1"; }
+mkdir "$TMP/messages" "$TMP/bin"
+file="$TMP/messages/commit message"
+printf 'subject\nMade-with: Cursor\n' > "$file"
+echo keep > "$file.tmp"
+if filter_message "$file" && [ "$(cat "$file")" = subject ] && grep -qsx keep "$file.tmp"; then
+  pass "GIT-02: filters a message without overwriting its neighbour"
+else
+  fail "GIT-02: filters a message without overwriting its neighbour"
+fi
+
+# Fail after producing some output. No incomplete message may be published.
+printf '%s\n' '#!/bin/sh' 'echo partial' 'exit 1' > "$TMP/bin/sed"
+chmod +x "$TMP/bin/sed"
+printf 'subject\nMade-with: Cursor\n' > "$file"
+cp "$file" "$TMP/original"
+echo keep > "$file.tmp"
+if (PATH="$TMP/bin:$PATH"; filter_message "$file"); then
+  fail "hook: failed filter returned success"
+elif cmp -s "$file" "$TMP/original" && grep -qx keep "$file.tmp" &&
+  [ "$(find "$TMP/messages" -type f | wc -l)" -eq 2 ]; then
+  pass "hook: failed filter preserves both files and cleans up"
+else
+  fail "hook: failed filter changed a file or left partial output"
+fi
+
 if ! git -c hook.probe.event=commit-msg -c hook.probe.command=true hook list commit-msg 2>/dev/null | grep -qx probe; then
   echo "skip git $(git --version | sed 's/^git version //') runs no hooks set in config (needs 2.54 or later)"
+  [ "$fails" -eq 0 ] || exit 1
   exit 0
 fi
 
