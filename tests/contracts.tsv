@@ -1,5 +1,6 @@
 HOME-01	settings	Verify staged settings before publication and preserve earlier backups across retries.
 HOME-02	install	Verify first copies before replacing links and refuse concurrent targets.
+HOME-03	install	Verify new links and recover the last backup only when the target is vacant.
 CFG-01	install	Change only the owned root integer and preserve unrelated TOML text.
 CFG-02	install	Reject ambiguous settings before modifying the home.
 AUTH-01	install	Require explicit approval before replacing existing policy.

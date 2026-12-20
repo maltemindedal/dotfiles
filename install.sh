@@ -111,6 +111,19 @@ $SIGNER"
 }
 check_signing
 
+# Only undo the last backup if the target is still vacant. A dangling
+# link counts as occupied. mv -n can skip a move and still return success.
+restore_backup() {
+  parents "$1"
+  if [ -e "$1" ] || [ -L "$1" ]; then
+    fail "Target occupied at $1. Check the backup at $destination."
+  fi
+  if ! mv -n "$destination" "$1" || [ -e "$destination" ] || [ -L "$destination" ]; then
+    fail "Could not restore $1. Check the backup at $destination."
+  fi
+  printf 'Restored %s after failed installation.\n' "$1" >&2
+}
+
 link_matches() {
   [ -L "$2" ] || return 1
   # The sentinel keeps trailing newlines in the target through substitution.
@@ -137,7 +150,12 @@ link() {
   if [ "$PHASE" = check ]; then return; fi
 
   if [ "$action" = replace ]; then backup "$2"; fi
-  if [ "$action" != keep ]; then ln -s "$REPO/$1" "$2"; fi
+  if [ "$action" != keep ]; then
+    if ! ln -s "$REPO/$1" "$2" || ! link_matches "$1" "$2"; then
+      if [ "$action" = replace ]; then restore_backup "$2"; fi
+      fail "Could not install link at $2"
+    fi
+  fi
   printf '%-45s -> %s\n' "$2" "$1"
 }
 
@@ -177,9 +195,7 @@ copy_settings() (
   # The directory form of ln reserves the exact basename without clobbering
   # a file that arrived after preflight. The trap drops the staging name.
   if ! ln "$candidate" "$parent/"; then
-    if [ "$3" != absent ] && [ ! -e "$2" ] && [ ! -L "$2" ]; then
-      mv -n "$destination" "$2"
-    fi
+    if [ "$3" != absent ]; then restore_backup "$2"; fi
     fail "Could not publish $2"
   fi
   printf '%-45s <- %s (copied)\n' "$2" "$1"
