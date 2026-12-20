@@ -6,3 +6,4 @@ GIT-01	signing	Sign with the selected identity and verify with the configured si
 SHELL-01	snapshot	Keep non-interactive shell snapshots quiet.
 REMOTE-01	sync_settings	Make no writes after incomplete discovery.
 DIAG-01	doctor	Report drift without repair or private values.
+CLOUD-01	claude_cloud_setup	Preserve previous cloud settings, instructions and unrelated fields.

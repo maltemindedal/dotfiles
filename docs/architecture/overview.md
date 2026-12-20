@@ -57,7 +57,7 @@ AGENTS.md                             guidelines for agents working in this repo
 
 **One issue skill for both agents.** The installer links the same skill directory into both user skill directories so the workflow follows the owner across repos. Two agents may share one GitHub account, so claims identify individual runs.
 
-**Claude Code cloud.** The setup script copies the shared instructions. Manage plugins and skills separately so running setup again preserves the user’s choices.
+**Claude Code cloud.** The pasted setup script works without a checkout. It stages the shared instructions and attribution settings privately, skips links and refuses duplicate keys, empty input, multiple documents and non-object JSON inputs. It keeps unrelated fields and saves the previous contents as `<name>.<suffix>.bak` before replacing a changed file. Each update stands alone. Setup logs skipped work and exits 0 so an unavailable tool cannot block the session. Review the log for skips and paste the updated script into the environment after a change. Manage plugins and skills separately.
 
 **Diagnostics and verification.** `dotfiles doctor` reads the link list from the installer and compares parsed settings using the same ownership boundaries as installation. It runs the shell snapshot with a temporary home and a stub for SSH key loading. It leaves local preferences alone. The verification skill uses a separate temporary directory per run because parallel agents can start within the same second.
 

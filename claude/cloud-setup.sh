@@ -6,24 +6,58 @@ cap() {
   if command -v timeout >/dev/null 2>&1; then timeout 120 "$@"; else "$@"; fi
 }
 
-write_file() {
-  local file="$CLAUDE_DIR/$1"
-  if mkdir -p "${file%/*}" && cat > "$file"; then
-    echo "setup: wrote $file"
+# Run in a subshell so the private staging files and traps belong to one update.
+publish() (
+  local file="$CLAUDE_DIR/$1" dir
+  set -o pipefail
+  umask 077
+  [ -n "$HOME" ] && [ ! -L "$CLAUDE_DIR" ] && mkdir -p "$CLAUDE_DIR" || exit 1
+  [ ! -L "$file" ] && { [ ! -e "$file" ] || [ -f "$file" ]; } || exit 1
+  dir=$(mktemp -d "$CLAUDE_DIR/.setup.XXXXXXXX") || exit 1
+  trap 'rm -f "$dir/before" "$dir/new"; rmdir "$dir"' EXIT
+  if [ -f "$file" ]; then
+    cat "$file" > "$dir/before" || exit 1
+  fi
+  "$2" "$dir/before" > "$dir/new" && [ -s "$dir/new" ] || exit 1
+  if [ -f "$dir/before" ]; then
+    [ ! -L "$file" ] && cmp -s "$file" "$dir/before" || exit 1
+    if cmp -s "$dir/before" "$dir/new"; then exit 0; fi
+    ln "$dir/before" "$file.${dir##*.}.bak" || exit 1
+    mv "$dir/new" "$file"
   else
-    echo "setup: could not write $file, skipping"
+    # A concurrent creator wins. Never replace a file we have not read.
+    ln "$dir/new" "$file"
+  fi
+)
+
+instructions() { cat; }
+
+write_file() {
+  if publish "$1" instructions; then
+    echo "setup: wrote $CLAUDE_DIR/$1"
+  else
+    echo "setup: could not write $CLAUDE_DIR/$1, skipping"
   fi
 }
 
+settings() {
+  if [ -f "$1" ]; then cat "$1"; else echo '{}'; fi |
+    # A single object with unique keys must round-trip every input event.
+    jq --stream -es '
+      . as $events | fromstream(.[])
+      | select(type == "object" and [tostream] == $events)
+      | select(has("attribution") == false or (.attribution | type == "object"))
+      | .attribution += {commit: "", pr: "", sessionUrl: false}
+      | .includeCoAuthoredBy = false'
+}
+
 disable_attribution() {
-  local file="$CLAUDE_DIR/settings.json" merged
+  local file="$CLAUDE_DIR/settings.json"
   if ! command -v jq >/dev/null 2>&1; then
     echo "settings: jq not on PATH, skipping attribution"
     return
   fi
-  mkdir -p "$CLAUDE_DIR" && [ -f "$file" ] || echo '{}' > "$file"
-  if merged=$(jq '.attribution = {commit: "", pr: "", sessionUrl: false} | .includeCoAuthoredBy = false' "$file") &&
-    printf '%s\n' "$merged" > "$file"; then
+  if publish settings.json settings; then
     echo "settings: turned off commit and PR attribution in $file"
   else
     echo "settings: could not update $file, skipping attribution"
