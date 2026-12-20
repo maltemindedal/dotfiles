@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 ROOT = Path(__file__).resolve().parent
 NAME = re.compile(r"(?!\.{1,2}$)[a-zA-Z0-9_.][a-zA-Z0-9_.-]*")
@@ -157,6 +157,32 @@ def plan(kind, name):
     return repo["id"], state, changes
 
 
+def expected_change(kind, method, endpoint, body, before, after):
+    # The same action can still be pending after a different administrator
+    # changes its target. Check the original data as well as the action list.
+    if kind == "labels":
+        name = body["name"] if method == "POST" else unquote(endpoint.rsplit("/", 1)[1])
+        key = name.casefold()
+        row = after.get(key)
+        if (not row or row["name"] != name or row["color"].lower() != body["color"]
+                or row["description"] != body["description"]):
+            return False
+        if method == "PATCH" and row.get("id") != before[key].get("id"):
+            return False
+        return after == {**before, key: row}
+
+    if method == "PATCH":
+        return after["settings"] == body and after["ruleset"] == before["ruleset"]
+    rule = after["ruleset"]
+    if not rule or after["settings"] != before["settings"]:
+        return False
+    if method == "PUT" and rule["id"] != before["ruleset"]["id"]:
+        return False
+    return (all(rule[k] == v for k, v in body.items() if k != "rules")
+            and len(rule["rules"]) == len(body["rules"])
+            and all(r in rule["rules"] for r in body["rules"]))
+
+
 def sync(kind, name, apply):
     identity, state, changes = plan(kind, name)
     if not changes:
@@ -176,13 +202,16 @@ def sync(kind, name, apply):
     print(f"Applying as {actor} on github.com. Private recovery record: {record.name}", flush=True)
     require(plan(kind, name) == (identity, state, changes), "plan changed before write")
     for index, (method, endpoint, body, description) in enumerate(changes):
+        require(account() == actor, "account changed, check for partial changes")
         try:
             api(endpoint, method=method, body=body)
         except (ValueError, subprocess.SubprocessError):
             print(f"Unknown result for {description}. Rechecking without retrying.")
-        after, _, remaining = plan(kind, name)
-        require(after == identity and remaining == changes[index + 1:],
+        after, observed, remaining = plan(kind, name)
+        require(after == identity and remaining == changes[index + 1:]
+                and expected_change(kind, method, endpoint, body, state, observed),
                 "verification failed, check for partial changes")
+        state = observed
     print(f"sync {name} verified")
     return True
 

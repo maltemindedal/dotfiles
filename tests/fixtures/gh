@@ -32,6 +32,8 @@ if "-X" in args:
         else:
             name = unquote(endpoint.split("/")[-1])
             next(row for row in labels if row["name"] == name).update(body)
+        if mode == "concurrent" and method == "PATCH" and name != labels[-1]["name"]:
+            labels[-1]["description"] = "concurrent edit"
         (root / "labels").write_text(json.dumps(labels))
     elif "/rulesets" in endpoint:
         body.update(id=42, source_type="Repository")
@@ -39,13 +41,20 @@ if "-X" in args:
         (root / "list").write_text(json.dumps([body]))
     else:
         (root / "repo").write_text(json.dumps(body))
+        if mode == "concurrent":
+            rule = json.loads((root / "rule").read_text())
+            rule["rules"] = []
+            (root / "rule").write_text(json.dumps(rule))
     if mode == "lost-response":
         sys.exit(1)
     print("{}")
     sys.exit()
 
 if endpoint == "user":
-    print(json.dumps({"login": None if mode == "missing-login" else "fixture"}))
+    login = None if mode == "missing-login" else "fixture"
+    if mode == "switch" and (root / "log").stat().st_size:
+        login = "another-account"
+    print(json.dumps({"login": login}))
 elif endpoint.endswith("/rulesets/42"):
     print((root / "rule").read_text())
 elif endpoint.count("/") == 2 and endpoint.startswith("repos/"):
