@@ -24,7 +24,7 @@ git -C "$root" add shell/.zshrc tests/snapshot_test.sh
 git -C "$root" -c user.name=Fixture -c user.email="$(git config -f "$root/git/.gitconfig" user.email)" \
   commit -qm "test: initialise the doctor fixture"
 printf '*\n!private-local-path\n' > "$root/.git/info/exclude"
-sed -n 's/^link \([^ ]*\)  *"\$HOME\/\([^"]*\)"$/\1 \2/p' "$root/install.sh" |
+sed -En 's|^[[:blank:]]*link[[:blank:]]+([^[:blank:]]+)[[:blank:]]+"\$HOME/([^"]+)"[[:blank:]]*(#.*)?$|\1 \2|p' "$root/install.sh" |
   while read -r src dst; do
     mkdir -p "$HOME/$(dirname "$dst")"
     ln -s "$root/$src" "$HOME/$dst"
@@ -78,6 +78,29 @@ if [ "$hook_status" -ne "$baseline" ] || ! cmp -s "$TMP/out" "$TMP/hook"; then
   exit 1
 fi
 echo "ok   DIAG-02: caller repository and index do not affect the diagnosis"
+
+# Change only the formatting of a real declaration and remove its link.
+cp "$root/install.sh" "$TMP/original"
+mv "$HOME/.zprofile" "$TMP/profile-link"
+sed -E 's|^[[:blank:]]*link[[:blank:]]+shell/[.]zprofile[[:blank:]].*|  link  shell/.zprofile  "$HOME/.zprofile"  # login shell|' \
+  "$TMP/original" > "$root/install.sh"
+if "$doctor" doctor > "$TMP/reformatted" || ! grep -q '^WARN ~/.zprofile linked to shell/.zprofile$' "$TMP/reformatted"; then
+  echo "FAIL DIAG-03: missed reformatted link"
+  exit 1
+fi
+mv "$TMP/profile-link" "$HOME/.zprofile"
+
+# Unknown syntax or duplicate destinations invalidate the whole link check.
+for declaration in 'other_link shell/.zprofile "$HOME/.zprofile"' \
+  'link shell/.zprofile "$HOME/.zshrc"' 'link shell/.zprofile "$HOME/../private-local-path"'; do
+  sed -E "s|^[[:blank:]]*link[[:blank:]]+shell/[.]zprofile[[:blank:]].*|$declaration|" "$TMP/original" > "$root/install.sh"
+  if "$doctor" doctor > "$TMP/invalid" || ! grep -q '^WARN Cannot read installer links' "$TMP/invalid"; then
+    echo "FAIL DIAG-03: accepted an incomplete or ambiguous link list"
+    exit 1
+  fi
+done
+mv "$TMP/original" "$root/install.sh"
+echo "ok   DIAG-03: checks reformatted links and refuses incomplete or ambiguous declarations"
 
 mv "$HOME/.cursor/cli-config.json" "$TMP/live.json"
 ln -s "$root/cursor/cli-config.json" "$HOME/.cursor/cli-config.json"
