@@ -31,6 +31,9 @@ if [ -n "${GIT_DIR-}${GIT_WORK_TREE-}${GIT_INDEX_FILE-}${GIT_COMMON_DIR-}${GIT_O
   echo "unexpected caller context" >> "$STUB_LOG"
   exit 1
 fi
+case "$HOME:$*" in
+  */lookup-error:*" --get gpg.ssh.allowedSignersFile") exit 128 ;;
+esac
 [ "$1" = config ] && exec "$REAL_GIT" "$@"
 [ "$1" = -C ] || exit 1
 dir=$2
@@ -270,6 +273,60 @@ H=$(new_home unsafe)
 mkdir "$H/.ssh"
 ln -s "$H/other" "$H/.ssh/allowed_signers"
 refuse "HOME-01: signer symlink"
+
+# An included value is just as much a local override as a direct one.
+H=$(new_home included-signers)
+printf '%s\n' '[include]' '    path = host.inc' > "$H/.gitconfig.local"
+printf '%s\n' '[gpg "ssh"]' '    allowedSignersFile = /custom/signers' > "$H/host.inc"
+cp "$H/.gitconfig.local" "$H.local"
+check "GIT-03: installs with an included signers path" run_install "$H"
+check "GIT-03: preserves the local file byte for byte" cmp -s "$H/.gitconfig.local" "$H.local"
+check "GIT-03: keeps the effective signers path" \
+  test "$(real_git "$H" config --global --includes --get gpg.ssh.allowedSignersFile)" = /custom/signers
+H=$(new_home broken-include)
+printf '%s\n' '[include]' '    path = host.inc' > "$H/.gitconfig.local"
+echo '[broken' > "$H/host.inc"
+refuse "GIT-03: invalid included config"
+H=$(new_home lookup-error)
+printf '%s\n' '[gpg "ssh"]' '    allowedSignersFile = /custom/signers' > "$H/.gitconfig.local"
+refuse "GIT-03: failed lookup cannot reset an override"
+
+# Fail reads independently of permissions, including when tests run as root.
+mkdir "$TMP/signing-stubs"
+cat > "$TMP/signing-stubs/grep" <<'STUB'
+#!/bin/sh
+case "$HOME:$*" in */signer-read:*allowed_signers) exit 2 ;; esac
+exec /usr/bin/grep "$@"
+STUB
+cat > "$TMP/signing-stubs/tail" <<'STUB'
+#!/bin/sh
+case "$HOME:$*" in */signer-tail:*allowed_signers) exit 1 ;; esac
+exec /usr/bin/tail "$@"
+STUB
+cat > "$TMP/signing-stubs/ln" <<'STUB'
+#!/bin/sh
+# A different writer can introduce a link after preflight.
+case "$HOME:$*" in
+  */signer-link:*/*.ssh/config) /bin/ln -s "$HOME/other" "$HOME/.ssh/allowed_signers" ;;
+  */local-link:*/*.ssh/config) /bin/ln -s "$HOME/other" "$HOME/.gitconfig.local" ;;
+esac
+exec /bin/ln "$@"
+STUB
+chmod +x "$TMP/signing-stubs/"*
+BIN="$TMP/signing-stubs:$TMP/stubs"
+for scenario in read tail; do
+  H=$(new_home "signer-$scenario")
+  mkdir "$H/.ssh"
+  printf '%s' '# local entry' > "$H/.ssh/allowed_signers"
+  refuse "GIT-04: signer $scenario error"
+done
+for scenario in signer local; do
+  H=$(new_home "$scenario-link")
+  echo '# local entry' > "$H/other"
+  check "GIT-04: rejects a late $scenario link" status_is 1 run_install "$H"
+  check "GIT-04: preserves the $scenario link target" files_are '# local entry' "$H/other"
+done
+BIN="$TMP/stubs"
 
 # --- SSH signing setup keeps what is already there ---
 H=$(new_home signers)

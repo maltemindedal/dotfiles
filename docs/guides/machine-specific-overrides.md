@@ -35,7 +35,7 @@ Run `reload`, an alias for `exec zsh`, to apply the changes.
     path = ~/.gitconfig.local
 ```
 
-Keys in the included file override earlier values. On macOS `install.sh` creates the file if needed and sets `gpg.ssh.allowedSignersFile` when it is unset, so after an install it holds:
+Keys in the included file override earlier values. On macOS `install.sh` creates the file if needed and sets `gpg.ssh.allowedSignersFile` if neither the file nor its active includes set the key. A fresh installation uses the following default.
 
 ```ini
 [gpg "ssh"]
