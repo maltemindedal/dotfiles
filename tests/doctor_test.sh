@@ -79,6 +79,82 @@ if [ "$hook_status" -ne "$baseline" ] || ! cmp -s "$TMP/out" "$TMP/hook"; then
 fi
 echo "ok   DIAG-02: caller repository and index do not affect the diagnosis"
 
+# A relative lookup must not trust a matching file in the caller's directory.
+# Bound the pipe case so a regression cannot leave the gate waiting for input.
+python3 - "$doctor" "$caller" "$baseline" <<'PYTEST'
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+doctor, caller, baseline = sys.argv[1:]
+home = Path.home()
+config = home / ".gitconfig.local"
+before = config.read_bytes()
+custom = Path(caller) / "private-signers"
+custom.write_bytes((home / ".ssh/allowed_signers").read_bytes())
+pipe = Path(caller) / "private-pipe"
+os.mkfifo(pipe)
+failures = []
+try:
+    for label, path, valid in (
+        ("absolute", str(custom), True),
+        ("relative", custom.name, False),
+        ("newline", str(custom) + "\n", False),
+        ("pipe", str(pipe), False),
+    ):
+        subprocess.run(["git", "config", "-f", config, "gpg.ssh.allowedSignersFile", path],
+                       check=True)
+        try:
+            result = subprocess.run([doctor, "doctor"], cwd=caller, capture_output=True,
+                                    timeout=10)
+        except subprocess.TimeoutExpired:
+            failures.append(label + " timed out")
+            continue
+        output = result.stdout + result.stderr
+        expected = b"ok   Git SSH" if valid else b"WARN Git SSH"
+        if (result.returncode != (int(baseline) if valid else 1)
+                or expected not in output or b"private-" in output or b"Traceback" in output):
+            failures.append(label)
+finally:
+    config.write_bytes(before)
+if failures:
+    sys.exit("FAIL DIAG-04: incorrect signers checks for " + ", ".join(failures))
+print("ok   DIAG-04: only a regular signers file at an absolute path can pass")
+PYTEST
+
+# The installer refuses linked parents and linked signing files even if
+# the redirected files have exactly the expected contents.
+for name in .claude .cursor .ssh; do
+  mv "$HOME/$name" "$TMP/private-$name"
+  ln -s "$TMP/private-$name" "$HOME/$name"
+done
+if "$doctor" doctor > "$TMP/parents" 2>&1 ||
+   ! grep -q '^WARN ~/.claude/settings.json' "$TMP/parents" ||
+   ! grep -q '^WARN Cursor settings' "$TMP/parents" ||
+   ! grep -q '^WARN Git SSH' "$TMP/parents" ||
+   grep -q 'private-' "$TMP/parents"; then
+  echo "FAIL DIAG-05: linked parents should warn without printing their destinations"
+  exit 1
+fi
+for name in .claude .cursor .ssh; do
+  mv "$HOME/$name" "$TMP/link-$name"
+  mv "$TMP/private-$name" "$HOME/$name"
+done
+for name in .ssh/allowed_signers .gitconfig.local; do
+  mv "$HOME/$name" "$TMP/private-override"
+  ln -s "$TMP/private-override" "$HOME/$name"
+  if "$doctor" doctor > "$TMP/signing-link" 2>&1 ||
+     ! grep -q '^WARN Git SSH' "$TMP/signing-link" ||
+     grep -q 'private-override' "$TMP/signing-link"; then
+    echo "FAIL DIAG-05: linked $name should warn without printing its destination"
+    exit 1
+  fi
+  mv "$HOME/$name" "$TMP/link-$(basename "$name")"
+  mv "$TMP/private-override" "$HOME/$name"
+done
+echo "ok   DIAG-05: managed links, settings and signing files reject redirected paths"
+
 # Change only the formatting of a real declaration and remove its link.
 cp "$root/install.sh" "$TMP/original"
 mv "$HOME/.zprofile" "$TMP/profile-link"

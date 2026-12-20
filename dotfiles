@@ -2,6 +2,7 @@
 """Check the installed macOS configuration."""
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -27,17 +28,49 @@ def git(*args):
     ).rstrip("\n")
 
 
+def direct_parents(path):
+    directory = HOME
+    for part in path.relative_to(HOME).parts[:-1]:
+        directory /= part
+        if not stat.S_ISDIR(directory.lstat().st_mode):
+            return False
+    return True
+
+
+def regular_if_present(path):
+    try:
+        return stat.S_ISREG(path.lstat().st_mode)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+
+
 def signing_configured():
     def config(key, *options):
-        return git("config", "--global", "--includes", *options, "--get", key)
+        # Only strip Git's delimiter. Newlines can be part of a path.
+        return git("config", "--global", "--includes", "--null", *options, "--get", key).removesuffix("\0")
+
+    def nonblocking(path, flags):
+        # A pipe could replace a regular file between the check and open.
+        return os.open(path, flags | os.O_NONBLOCK)
 
     try:
+        default = HOME / ".ssh/allowed_signers"
+        if not direct_parents(default) or not regular_if_present(default):
+            return False
         signers = Path(config("gpg.ssh.allowedSignersFile", "--path"))
+        if not signers.is_absolute() or not signers.is_file():
+            return False
         email = config("user.email")
         key = config("user.signingkey").removeprefix("key::")
-        return (config("commit.gpgsign", "--bool") == "true"
-                and config("gpg.format") == "ssh" and email and key
-                and f'{email} namespaces="git" {key}' in signers.read_text().splitlines())
+        if (not email or not key or config("commit.gpgsign", "--bool") != "true"
+                or config("gpg.format") != "ssh"):
+            return False
+        expected = f'{email} namespaces="git" {key}'.encode()
+        with open(signers, "rb", opener=nonblocking) as stream:
+            return (stat.S_ISREG(os.fstat(stream.fileno()).st_mode)
+                    and any(line.rstrip(b"\r\n") == expected for line in stream))
     except (OSError, ValueError, subprocess.CalledProcessError):
         return False
 
@@ -46,6 +79,8 @@ def compare_settings(name, source, target, parse):
     try:
         expected = parse((ROOT / source).read_text())
         live = HOME / target
+        if not direct_parents(live):
+            return check(f"{name} settings directory must not be a link", False)
         if live.is_symlink() or not live.is_file():
             return check(f"{name} settings must be a regular file", False)
         text = live.read_text()
@@ -108,6 +143,10 @@ def installer_links(text):
 
 
 def doctor():
+    # Even repository discovery can read the local include.
+    if not regular_if_present(HOME / ".gitconfig.local"):
+        return check("Git SSH local overrides must be a regular file", False)
+
     # A Git hook can export another repository and index. Changing cwd alone
     # does not detach the status or HEAD checks from that repository.
     try:
@@ -129,7 +168,7 @@ def doctor():
     for source, target in links:
         path = HOME / target
         try:
-            linked = path.is_symlink() and path.samefile(ROOT / source)
+            linked = direct_parents(path) and path.is_symlink() and path.samefile(ROOT / source)
         except OSError:
             linked = False
         failures += check(f"~/{target} linked to {source}", linked)
