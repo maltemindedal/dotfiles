@@ -188,6 +188,12 @@ check "plugins: keeps a custom revision" run_install "$H"
 check "plugins: reports drift" grep -q 'Review local plugin zsh-autosuggestions' "$H.err"
 check "plugins: never resets an existing clone" files_are custom "$H/.zsh/plugins/zsh-autosuggestions/.git/revision"
 
+# Reuse this copy for the recovery check and later merge fixtures.
+FIX="$TMP/fixture-repo"
+mkdir "$FIX"
+cp -R "$REPO/lib" "$REPO/git" "$REPO/ssh" "$REPO/shell" "$REPO/claude" "$REPO/cursor" \
+  "$REPO/agents" "$REPO/codex" "$REPO/.agents" "$REPO/dotfiles" "$REPO/install.sh" "$FIX/"
+
 parser=no
 if env -i HOME="$H" PATH="$BIN:$SYS" python3 -c 'import importlib.util as u
 assert u.find_spec("tomllib") or u.find_spec("tomli")' 2>/dev/null; then
@@ -211,6 +217,18 @@ check "desktop: preserves Codex preferences and themes" cmp -s "$H.desktop" "$H/
 
 # CFG-01: an assignment inside a note belongs to the app.
 H=$(new_home ownership)
+# Doctor must see a clean checkout even when the developer has pending edits.
+mkdir "$FIX/tests"
+cp "$REPO/tests/snapshot_test.sh" "$FIX/tests/"
+real_git "$H" init -q -b test/recovery "$FIX"
+real_git "$H" -C "$FIX" add -f .
+real_git "$H" -C "$FIX" -c user.name=Fixture \
+  -c user.email="$(real_git "$H" config -f "$FIX/git/.gitconfig" user.email)" \
+  commit -qm "test: initialise the recovery fixture"
+INSTALL="$FIX/install.sh"
+installed_doctor() {
+  env -i PATH="$PATH" HOME="$H" "$H/.local/bin/dotfiles" doctor > "$H.doctor"
+}
 mkdir -p "$H/.codex" "$H/.cursor"
 cat > "$H/.codex/config.toml" <<'TOML'
 note = """
@@ -221,13 +239,25 @@ end"""
 [desktop]
 project_doc_max_bytes = 3
 TOML
+cp "$H/.codex/config.toml" "$H.original"
 sed 's/ = 1  #/ = 65536  #/' "$H/.codex/config.toml" > "$H.want"
 check "CFG-01: accepts a quoted key and multiline note" run_install "$H"
 check "CFG-01: changes only the root integer" cmp -s "$H.want" "$H/.codex/config.toml"
-env -i PATH="$PATH" HOME="$H" "$H/.local/bin/dotfiles" doctor > "$H.doctor" || true
+check "CFG-01: installed doctor exits successfully" installed_doctor
 check "CFG-01: doctor agrees with both settings" test "$(count '^ok  .*tracked settings' "$H.doctor")" -eq 2
 check "CFG-01: rerun succeeds" run_install "$H"
 check "CFG-01: rerun needs no backup" test "$(count 'backed up' "$H.out")" -eq 0
+
+# Restore from the actual backup, then verify both drift and recovery.
+mv "$H/.codex/config.toml" "$H.updated"
+cp -p "$H"/.codex/config.toml.*.bak "$H/.codex/config.toml"
+check "HOME-06: restore the original bytes" cmp -s "$H.original" "$H/.codex/config.toml"
+check "HOME-06: doctor detects restored settings" status_is 1 installed_doctor
+check "HOME-06: name the drifted key" grep -q '^WARN Codex tracked settings .*project_doc_max_bytes' "$H.doctor"
+check "HOME-06: reapply the approved change" run_install "$H"
+check "HOME-06: recover the verified bytes" cmp -s "$H.updated" "$H/.codex/config.toml"
+check "HOME-06: doctor accepts the recovered installation" installed_doctor
+INSTALL="$REPO/install.sh"
 
 else
   echo 'skip Codex merge requires Python 3.11+ or tomli'
@@ -349,10 +379,6 @@ check "signers: rerun adds no duplicate" \
 
 # --- Codex and Cursor configs are merged into the live files ---
 # The tracked Codex file owns one integer. Host tables stay byte-identical.
-FIX="$TMP/fixture-repo"
-mkdir "$FIX"
-cp -R "$REPO/lib" "$REPO/git" "$REPO/ssh" "$REPO/shell" "$REPO/claude" "$REPO/cursor" \
-  "$REPO/agents" "$REPO/codex" "$REPO/.agents" "$REPO/dotfiles" "$REPO/install.sh" "$FIX/"
 chmod g+w,o+w "$FIX/ssh/config"
 printf '%s\n' '{"editor": {"vimMode": false}, "attribution": {"attributeCommitsToAgent": false, "attributePRsToAgent": false}}' \
   > "$FIX/cursor/cli-config.json"
