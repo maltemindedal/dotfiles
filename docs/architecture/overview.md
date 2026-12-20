@@ -2,7 +2,7 @@
 
 ## What this is
 
-The repository stores configuration files for zsh, PowerShell, Starship, Git, and the Claude Code, Codex and Cursor CLI agents. It has no build step or package manager. [`install.sh`](../../install.sh) wraps the macOS `ln -sfn` commands and merges the two agent configs that their apps also write, while the [Windows setup](../guides/windows-setup.md) uses `Copy-Item`. [Getting started](../getting-started.md) documents the macOS setup.
+The repository stores configuration files for zsh, PowerShell, Starship, Git, and the Claude Code, Codex and Cursor CLI agents. It has no build step or package manager. [`install.sh`](../../install.sh) creates the macOS links and merges the two agent configs that their apps also write, while the [Windows setup](../guides/windows-setup.md) uses `Copy-Item`. [Getting started](../getting-started.md) documents the macOS setup.
 
 ## Layout
 
@@ -46,7 +46,9 @@ AGENTS.md                             guidelines for agents working in this repo
 
 **Symlinks on macOS, copies on Windows.** `git pull` updates symlinked files. Windows symlinks need elevated privileges or Developer Mode, so the docs use copies there. There is no dotfile manager: each file has one target, so a manager would add a dependency without saving any setup work.
 
-**Linked and merged agent config.** The Claude Code files hold no host state, so `install.sh` links them like the shell files. The Codex app and the Cursor CLI write host paths and their own state into their configs, so `install.sh` merges the keys and tables the repo names into the live file and keeps the rest. TOML is merged by table in `awk`, because the Command Line Tools Python 3.9 has no `tomllib`. JSON is merged by top-level key with `jq`.
+**Linked and merged agent config.** Claude settings are linked and take effect on checkout updates. The installer requires explicit approval before replacing local Claude settings or changing existing Cursor policy. Codex owns all state except the root `project_doc_max_bytes` integer. Cursor owns fields outside the tracked leaves. A list is one value. The installer and doctor share the strict JSON reader and typed comparisons in `lib/settings.py`. The installer uses a narrow TOML edit with a parser check and verifies the recursive `jq` result independently. This preserves local data and comments without a general TOML writer. A clean first copy needs no Python package.
+
+**One writer per home.** The installer checks targets and plans existing app edits before changing links. It serialises installers, saves an exclusive backup and rechecks file identity and bytes before replacing each regular file on the same filesystem. This closes the missing-file window. It cannot provide a transaction across files or exclude app writers. Close the apps first. Signers remain append-only.
 
 **Tracked configuration with local overrides.** Both `.zshrc` and `.gitconfig` load an untracked local file. Secrets, absolute paths, and host-specific keys such as `allowedSignersFile` and Windows `ssh.exe` paths go in `~/.zshrc.local` or `~/.gitconfig.local`. On macOS `install.sh` seeds `allowedSignersFile` there when it is unset, and never changes a value already set. The tracked file stays identical on every machine. `.gitconfig` stores the signing key as a literal public key for the same reason.
 

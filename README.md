@@ -20,11 +20,16 @@ Optional CLI tools (Starship, fzf, zoxide, fd, eza, bat, nvm, uv, gh) extend the
 ```sh
 git clone https://github.com/maltemindedal/dotfiles ~/Developer/dotfiles
 cd ~/Developer/dotfiles
+# Close Codex and Cursor first. Review the agent settings below.
 ./install.sh --tools
 exec zsh
 ```
 
 `install.sh` creates the symlinks for the shell, Git and Claude Code config and the global agent instructions, links the `resolve-issue` skill for Claude Code and Codex and the `dotfiles` command in `~/.local/bin`, merges the Codex and Cursor CLI settings into `~/.codex/config.toml` and `~/.cursor/cli-config.json`, sets up SSH commit signing (appending the signer to `~/.ssh/allowed_signers` and setting `gpg.ssh.allowedSignersFile` in `~/.gitconfig.local`), clones the zsh plugins and, with `--tools`, installs the optional tools via Homebrew. It is idempotent and can be re-run after `git pull`. A real file already at a link's location, such as an existing `~/.zshrc`, is moved aside to `<name>.<timestamp>.bak`, and so is a Codex or Cursor CLI config before a merge changes it. If that backup name is taken, the installer adds a number before `.bak`. Restoring the private signing key and the Grok Build app's attribution switch (formerly Cursor's) are manual steps. The equivalent manual steps are in [Getting started](docs/getting-started.md).
+
+Close app writers before installing. Existing settings that differ from the tracked files need Python 3.9+ with `tomllib` (Python 3.11+) or `tomli` for Codex and `jq` for Cursor. The installer refuses ambiguous input and checks both planned merges before changing links. It updates just the Codex limit and named Cursor fields, keeping other nested fields. A missing `jq` skips the Cursor merge with a warning.
+
+Review [Claude](claude/settings.json) and [Cursor](cursor/cli-config.json) before first use. Both configurations disable their sandbox. Replacing local Claude settings or changing existing Cursor policy requires `--apply-policy`. It can clear a local deny list. See [recovery and policy review](docs/getting-started.md#recovery-and-policy-review).
 
 ### Windows
 
@@ -75,6 +80,7 @@ The complete list of aliases, keybindings and options is in the [zsh reference](
 ├── SECURITY.md         How to report a vulnerability
 ├── dotfiles            Diagnostics linked to ~/.local/bin/dotfiles
 ├── .agents/skills/     resolve-issue links to ~/.agents/skills/resolve-issue and ~/.claude/skills/resolve-issue
+├── lib/settings.py     Settings validation and safe replacement
 ├── install.sh          macOS installer (symlinks, plugins, optional tools)
 ├── .github/            Issue forms and pull request template
 ├── agents/             Shared instructions for Claude Code and Codex

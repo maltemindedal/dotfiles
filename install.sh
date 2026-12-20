@@ -9,14 +9,18 @@
 set -eu
 
 # Check the arguments before changing anything.
-usage() { echo "usage: $0 [--tools]"; }
-TOOLS=
+usage() { echo "usage: $0 [--tools] [--apply-policy]"; }
+TOOLS='' POLICY=no
 case "$#:${1:-}" in
-  0:) ;;
-  1:--tools) TOOLS=1 ;;
   1:-h | 1:--help) usage; exit 0 ;;
-  *) usage >&2; exit 2 ;;
 esac
+for arg in "$@"; do
+  case "$arg" in
+    --tools) [ -z "$TOOLS" ] || { usage >&2; exit 2; }; TOOLS=1 ;;
+    --apply-policy) [ "$POLICY" = no ] || { usage >&2; exit 2; }; POLICY=yes ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
 
 REPO="$(CDPATH='' cd "$(dirname "$0")" && pwd)"
 STAMP="$(date +%Y%m%d%H%M%S)"
@@ -33,17 +37,52 @@ backup() {
   echo "backed up $1 to $destination"
 }
 
+fail() { echo "$*" >&2; exit 1; }
+
+# Only cooperating installers share this lock. Close both apps before installing.
+case ${HOME:?} in /|*/|[!/]*) fail "Use an absolute home directory without a trailing slash." ;; esac
+LOCK="$HOME/.dotfiles-install.lock"
+(umask 077 && mkdir "$LOCK") || fail "Check for another installer before removing $LOCK."
+trap 'rmdir "$LOCK"' EXIT
+trap 'exit 1' HUP INT TERM
+
+parents() {
+  parent=${1%/*}
+  while [ "$parent" != "$HOME" ]; do
+    [ ! -L "$parent" ] && { [ ! -e "$parent" ] || [ -d "$parent" ]; } ||
+      fail "Expected a directory at $parent"
+    parent=${parent%/*}
+  done
+}
+
+for file in "$HOME/.ssh/allowed_signers" "$HOME/.gitconfig.local"; do
+  parents "$file"
+  [ ! -L "$file" ] && { [ ! -e "$file" ] || [ -f "$file" ]; } ||
+    fail "Expected a regular file at $file"
+done
+if [ -f "$HOME/.gitconfig.local" ]; then
+  git config -f "$HOME/.gitconfig.local" -l >/dev/null
+fi
+
 link() {
-  # link <source-in-repo> <target-in-home>
-  mkdir -p "$(dirname "$2")"
-  if [ -e "$2" ] && [ ! -L "$2" ]; then
-    # ln -sfn would delete a file here, or create the link inside a directory.
-    backup "$2"
+  if [ "$PHASE" = check ]; then
+    [ -e "$REPO/$1" ] || fail "Missing source $1"
+    parents "$2"
+    if [ "$1" = claude/settings.json ] && [ "$POLICY" != yes ] &&
+       { [ -e "$2" ] || [ -L "$2" ]; } && [ "$(readlink "$2" || true)" != "$REPO/$1" ]; then
+      fail "Review Claude settings before replacing $2 with --apply-policy."
+    fi
+    return
   fi
-  ln -sfn "$REPO/$1" "$2"
+  mkdir -p "$(dirname "$2")"
+  if [ ! -L "$2" ] || [ "$(readlink "$2")" != "$REPO/$1" ]; then
+    if [ -e "$2" ] || [ -L "$2" ]; then backup "$2"; fi
+    ln -s "$REPO/$1" "$2"
+  fi
   printf '%-45s -> %s\n' "$2" "$1"
 }
 
+links() {
 link dotfiles                "$HOME/.local/bin/dotfiles"
 link .agents/skills/resolve-issue "$HOME/.agents/skills/resolve-issue"
 link .agents/skills/resolve-issue "$HOME/.claude/skills/resolve-issue"
@@ -56,11 +95,65 @@ link claude/settings.json   "$HOME/.claude/settings.json"
 link agents/AGENTS.md       "$HOME/.claude/CLAUDE.md"
 link agents/AGENTS.md       "$HOME/.codex/AGENTS.md"
 
-# ssh refuses a config that others can write, and the private key belongs in a
-# directory only the owner can open.
-[ -d "$HOME/.ssh" ] || (umask 077 && mkdir "$HOME/.ssh")
-chmod go-w "$REPO/ssh/config"
 link ssh/config             "$HOME/.ssh/config"
+}
+
+# Collect existing files for a single preflight. Clean installs need no parser.
+merge() {
+  if [ "$PHASE" = copy ]; then
+    [ -n "$4" ] || return 0
+    mkdir -p "$(dirname "$3")"
+    if [ -e "$3" ] || [ -L "$3" ]; then
+      [ -L "$3" ] || fail "Target appeared during installation: $3"
+      backup "$3"
+    fi
+    (umask 077 && cp -n "$REPO/$2" "$3")
+    cmp -s "$REPO/$2" "$3" || fail "Could not copy $3"
+    printf '%-45s <- %s (copied)\n' "$3" "$2"
+    return
+  fi
+  [ -f "$REPO/$2" ] || fail "Missing source $2"
+  parents "$3"
+  if [ -L "$3" ] || [ ! -e "$3" ]; then
+    if [ "$1" = json ] && [ -L "$3" ] && [ "$POLICY" != yes ]; then
+      fail "Review the Cursor link before replacing $3 with --apply-policy."
+    fi
+    if [ "$1" = toml ]; then COPY_TOML=yes; else COPY_JSON=yes; fi
+  elif [ ! -f "$3" ]; then
+    fail "Expected a regular file at $3"
+  elif cmp -s "$REPO/$2" "$3"; then
+    printf '%-45s <- %s (up to date)\n' "$3" "$2"
+  elif [ "$1" = json ] && ! command -v jq >/dev/null; then
+    echo "jq not found; skipping the merge of $2 into $3." >&2
+    SKIPPED=yes
+  elif [ "$1" = toml ]; then
+    TOML=$2 TOML_TARGET=$3
+  else
+    JSON=$2 JSON_TARGET=$3
+  fi
+}
+
+settings() {
+merge toml codex/config.toml      "$HOME/.codex/config.toml" "$COPY_TOML"
+merge json cursor/cli-config.json "$HOME/.cursor/cli-config.json" "$COPY_JSON"
+}
+
+PHASE=check
+COPY_TOML='' COPY_JSON='' TOML='' JSON='' SKIPPED=''
+links
+settings
+set --
+if [ -n "$TOML" ]; then set -- "$@" toml "$REPO/$TOML" "$TOML_TARGET"; fi
+if [ -n "$JSON" ]; then set -- "$@" json "$REPO/$JSON" "$JSON_TARGET"; fi
+if [ "$#" -gt 0 ]; then
+  command -v python3 >/dev/null || fail "Existing settings need Python 3."
+  python3 -B "$REPO/lib/settings.py" "$STAMP" "$POLICY" "$@"
+fi
+PHASE=copy
+settings
+chmod go-w "$REPO/ssh/config"
+[ -d "$HOME/.ssh" ] || (umask 077 && mkdir "$HOME/.ssh")
+links
 
 # allowed_signers also holds lines this repo does not track, so append the
 # signer from git/.gitconfig and never replace the file.
@@ -89,105 +182,6 @@ if [ ! -f "$HOME/.ssh/id_ed25519_git" ]; then
   echo "No signing key at ~/.ssh/id_ed25519_git, so git cannot sign commits. Restore the private key there, then run: chmod 600 ~/.ssh/id_ed25519_git && /usr/bin/ssh-add --apple-use-keychain ~/.ssh/id_ed25519_git" >&2
 fi
 
-# merge_toml <tracked> <live>: print <live> with each top-level key and table of
-# <tracked> in place of the live one of the same name. New keys go after the live
-# top-level keys, new tables at the end. Line-based, not a TOML parser: a value may
-# continue onto lines that do not look like `key =` or `[table]`.
-merge_toml() {
-  awk '
-    function tname(s) { sub(/^[ \t]*[[]+[ \t]*/, "", s); sub(/[ \t]*[]]+[ \t]*(#.*)?$/, "", s); return s }
-    function kname(s) { sub(/[ \t]*=.*/, "", s); sub(/^[ \t]*/, "", s); return s }
-    function out(s) { print s; printed = 1; lastblank = (s ~ /^[ \t]*$/) }
-    function addkeys(  j) {
-      for (j = 1; j <= ntk; j++) if (!(tko[j] in lk)) { out(tk[tko[j]]); added = 1 }
-    }
-    FNR == 1 { f++; sect = ""; blanks = 0 }
-    /^[ \t]*[[]/ {
-      sect = tname($0); blanks = 0
-      if (f == 1) { tto[++ntt] = sect; tt[sect] = $0 }
-      else { lto[++nlt] = sect; lt[nlt] = $0 }
-      next
-    }
-    sect != "" {
-      if ($0 ~ /^[ \t]*$/) { blanks++; if (f == 2) lb[nlt] = blanks; next }
-      for (; blanks > 0; blanks--) if (f == 1) tt[sect] = tt[sect] "\n"; else lt[nlt] = lt[nlt] "\n"
-      if (f == 1) tt[sect] = tt[sect] "\n" $0; else { lt[nlt] = lt[nlt] "\n" $0; lb[nlt] = 0 }
-      next
-    }
-    /^[ \t]*[A-Za-z0-9_."\047-]+[ \t]*=/ {
-      k = kname($0)
-      if (f == 1) { tko[++ntk] = k; tk[k] = $0; tlast = k }
-      else { pi[++np] = $0; pk[np] = k; lk[k] = 1 }
-      next
-    }
-    /^[ \t]*(#.*)?$/ { if (f == 2) { pi[++np] = $0; pk[np] = "" }; next }
-    {
-      if (f == 1) { if (tlast != "") tk[tlast] = tk[tlast] "\n" $0 }
-      else if (np > 0 && pk[np] != "") pi[np] = pi[np] "\n" $0
-      else { pi[++np] = $0; pk[np] = "" }
-    }
-    END {
-      last = 0
-      for (i = 1; i <= np; i++) if (pi[i] !~ /^[ \t]*$/) last = i
-      if (last == 0) addkeys()
-      for (i = 1; i <= np; i++) {
-        out((pk[i] != "" && pk[i] in tk) ? tk[pk[i]] : pi[i])
-        if (i == last) addkeys()
-      }
-      for (i = 1; i <= nlt; i++) {
-        if (i == 1 && added && !lastblank) out("")
-        out((lto[i] in tt) ? tt[lto[i]] : lt[i])
-        for (b = 0; b < lb[i]; b++) out("")
-        seen[lto[i]] = 1
-      }
-      for (j = 1; j <= ntt; j++) if (!(tto[j] in seen)) {
-        if (printed && !lastblank) out("")
-        out(tt[tto[j]])
-      }
-    }' "$1" "$2"
-}
-
-# merge_json <tracked> <live>: print <live> with the top-level keys of <tracked>.
-merge_json() { jq -s '.[0] + .[1]' "$2" "$1"; }
-
-merge() {
-  # merge <toml|json> <source-in-repo> <target-in-home>
-  # The repo owns the keys and tables it names; the app that owns the live file
-  # keeps everything else, such as host paths it writes itself.
-  mkdir -p "$(dirname "$3")"
-  if [ ! -f "$3" ] || [ -L "$3" ]; then
-    if [ -e "$3" ] || [ -L "$3" ]; then
-      backup "$3"
-    fi
-    (umask 077 && cp "$REPO/$2" "$3")
-    printf '%-45s <- %s (copied)\n' "$3" "$2"
-    return
-  fi
-  if [ "$1" = json ] && ! command -v jq >/dev/null; then
-    echo "jq not found; skipping the merge of $2 into $3." >&2
-    return
-  fi
-  # Copy first so the result keeps the live file's mode; Codex writes its config 0600.
-  merged=$(mktemp "$3.XXXXXXXX")
-  cp -p "$3" "$merged"
-  if ! "merge_$1" "$REPO/$2" "$3" > "$merged"; then
-    rm -f "$merged"
-    echo "could not merge $2 into $3; left it unchanged." >&2
-    return
-  fi
-  if cmp -s "$merged" "$3"; then
-    rm -f "$merged"
-    printf '%-45s <- %s (up to date)\n' "$3" "$2"
-    return
-  fi
-  backup "$3"
-  mv "$merged" "$3"
-  printf '%-45s <- %s (merged)\n' "$3" "$2"
-}
-
-merge toml codex/config.toml      "$HOME/.codex/config.toml"
-merge json cursor/cli-config.json "$HOME/.cursor/cli-config.json"
-
 PLUGINS="$HOME/.zsh/plugins"
 mkdir -p "$PLUGINS"
 for p in zsh-autosuggestions zsh-syntax-highlighting; do
@@ -210,4 +204,5 @@ if [ -n "$TOOLS" ]; then
 fi
 
 echo
+if [ -n "$SKIPPED" ]; then echo "Incomplete: Cursor settings skipped."; exit 0; fi
 echo "Done. Run 'exec zsh' to reload. Machine-specific settings go in ~/.zshrc.local and ~/.gitconfig.local."
