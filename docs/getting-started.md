@@ -141,16 +141,17 @@ chmod go-w "$(brew --prefix)/share"
 
 Homebrew leaves its `share` directory group-writable. `compinit` treats that as insecure and aborts, because `zsh-completions` lives inside it, so the `chmod` removes the write permission. `./install.sh --tools` runs it even if `brew install` fails, then exits 1.
 
-For Node, [install the global Vite+ CLI](https://viteplus.dev/guide/) separately. Keep the existing pnpm installation in `~/Library/pnpm/bin`. Check the installer has not added a second copy of the Vite+ setup to the linked `~/.zshrc` or to `~/.zshrc.local`. Open a new shell and run these commands once.
+For Node and pnpm, [install the global Vite+ CLI](https://viteplus.dev/guide/). The linked `~/.zshrc` already sources the Vite+ environment. Check for duplicate installer lines in `~/.zshrc` and `~/.zshrc.local`. Open a new shell and run these commands once.
 
 ```sh
-vp env off pnpm
 vp env on node
+vp env on pnpm
 vp env default lts
+vp env default pnpm@latest
 vp env doctor
 ```
 
-Check that `node` uses the Vite+ shim and `pnpm` uses your standalone installation. A project's `.node-version` takes precedence over the default. Run `vp env default lts` again to refresh the default.
+Check that `node` and `pnpm` use the Vite+ shims. The defaults follow the latest Node LTS and the latest stable pnpm, including new major releases. Vite+ checks for updates on use and caches the pnpm tag for an hour. Project pins in `.node-version` and the `packageManager` field of `package.json` take precedence. Run `vp env current` in the project to see which versions it selected.
 
 See the [zsh reference](reference/zsh.md#optional-tools) for what each tool enables. `.gitconfig` uses `gh` as the GitHub credential helper; run `gh auth login` once after installing it.
 

@@ -71,7 +71,7 @@ AGENTS.md                             guidelines for agents working in this repo
 
 **Trusted startup code.** The `eval` and `source` lines for fzf, zoxide and Starship, and `Invoke-Expression` in the PowerShell profile, are the init lines each vendor documents. User-writable directories come first on `PATH` because they have the same trust level as `~/.zshrc` itself. The PowerShell profile does not guard Starship. Windows setup requires it, and the error tells the user it is missing. `.gitconfig` leaves `transfer.fsckObjects` unset because setting it changes behaviour without a reported problem.
 
-**Node selection.** Source the optional Vite+ environment after completion setup so the Node shim takes precedence over Homebrew. It selects Node for the working directory on each invocation. Keeping pnpm in system-first mode preserves its standalone installation and project version selection. Configure these modes once to avoid changing machine settings during startup.
+**Node and pnpm selection.** Load the optional Vite+ environment after completion setup and the user directories. Its shims select Node and pnpm for the current project. Keep `$PNPM_HOME/bin` on the path for other global commands. Configure the LTS and latest defaults once during setup so shell startup never changes the selected versions or contacts a registry.
 
 **Shell snapshots.** Claude Code sources `.zshrc` without a terminal editor. Keep `PATH`, the optional Vite+ environment and `~/.zshrc.local` available there. Only interactive shells build the completion dump, bind keys, initialise fzf and zoxide, load ZLE plugins or start Starship. This keeps editor hooks and prompt code out of the snapshot.
 

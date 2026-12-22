@@ -143,7 +143,7 @@ Missing tools do not prevent shell startup. `.zshrc` checks before it runs tool 
 | `eza` | Replaces `ls` family aliases |
 | `bat` | Replaces `cat` |
 | `zsh-completions` | Extra completions via `/opt/homebrew/share/zsh-completions` |
-| `vite-plus` | Loads `~/.config/vite-plus/env` when present. Its shims select Node for each project. Keep pnpm in system-first mode so `$PNPM_HOME/bin` supplies it. See [Getting started](../getting-started.md). |
+| `vite-plus` | Loads `~/.config/vite-plus/env` when present. The Node and pnpm shims take precedence over `$PNPM_HOME/bin`. Other global commands stay available there. See [Getting started](../getting-started.md). |
 | `uv` | Backs the `py` alias |
 | `bun` | Completions from `$BUN_INSTALL/_bun`, which the bun installer writes. Loaded only in interactive shells |
 
