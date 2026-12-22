@@ -20,9 +20,12 @@ fail() { printf 'FAIL %s\n' "$1"; fails=$((fails + 1)); }
 
 H=$TMP/home
 BREW=$TMP/brew
-mkdir -p "$H" "$BREW/opt/nvm/etc/bash_completion.d"
-printf 'nvm() { echo nvm "$@"; }\n' > "$BREW/opt/nvm/nvm.sh"
-printf 'compdef _nvm nvm\n' > "$BREW/opt/nvm/etc/bash_completion.d/nvm"
+mkdir -p "$H/.config/vite-plus" "$H/.local/bin"
+cat > "$H/.config/vite-plus/env" <<'ENV'
+vp() { command vp "$@"; }
+ENV
+printf '%s\n' '#!/bin/sh' 'echo vp "$@"' > "$H/.local/bin/vp"
+chmod +x "$H/.local/bin/vp"
 # Do not query or populate the real SSH agent during a diagnostic.
 sed -e "s|/opt/homebrew|$BREW|g" -e 's|/usr/bin/ssh-add|true|g' "$REPO/shell/.zshrc" > "$H/.zshrc"
 
@@ -68,7 +71,10 @@ env -i HOME="$H" ERR="$TMP/err" PATH=/usr/bin:/bin zsh -c '
   (( $+functions[compdef] || $+widgets[up-line-or-beginning-search] )) && print "loaded completions or widgets" >> "$ERR"
   zmodload zsh/parameter
   for k in ${(k)_comps[(I)stub_*]}; do print -r -- "registers completion $k" >> "$ERR"; done
-  for f in ${(k)functions}; do [[ $f == _* || ${functions_source[$f]} != ~/.zshrc ]] || functions $f; done
+  for f in ${(k)functions}; do
+    [[ $f == _* ]] && continue
+    [[ ${functions_source[$f]} == ~/.zshrc || ${functions_source[$f]} == ~/.config/vite-plus/env ]] && functions $f
+  done
   alias -L' > "$TMP/snapshot" 2>/dev/null
 env -i HOME="$H" PATH=/usr/bin:/bin zsh -c 'alias -L' > "$TMP/base" 2>/dev/null || true
 
@@ -89,17 +95,17 @@ else
   pass "non-interactive source: defines no aliases"
 fi
 
-# Require nvm itself and exercise every copied function independently.
+# Require the Vite+ wrapper and exercise every copied function independently.
 env -i HOME="$H" PATH=/usr/bin:/bin zsh -fc '
   source "$1" && print -l -- ${(k)functions}
 ' zsh "$TMP/snapshot" > "$TMP/functions"
-if ! grep -qx nvm "$TMP/functions"; then fail "snapshot: missing nvm"; fi
-printf '%s\n' 'nvm --version' > "$TMP/expected"
+if ! grep -qx vp "$TMP/functions"; then fail "snapshot: missing vp"; fi
+printf '%s\n' 'vp --version' > "$TMP/expected"
 while IFS= read -r f; do
-  if env -i HOME="$H" PATH=/usr/bin:/bin zsh -fc '
+  if env -i HOME="$H" PATH="$H/.local/bin:/usr/bin:/bin" zsh -fc '
     source "$1" && "$2" --version
   ' zsh "$TMP/snapshot" "$f" > "$TMP/out" 2> "$TMP/stderr" &&
-    [ ! -s "$TMP/stderr" ] && { [ "$f" != nvm ] || cmp -s "$TMP/expected" "$TMP/out"; }; then
+    [ ! -s "$TMP/stderr" ] && { [ "$f" != vp ] || cmp -s "$TMP/expected" "$TMP/out"; }; then
     pass "snapshot: copied $f works on its own and forwards --version"
   else
     fail "snapshot: $f --version failed or returned unexpected output"

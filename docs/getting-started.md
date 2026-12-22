@@ -5,7 +5,7 @@ This tutorial sets up zsh, the Starship prompt, Git with SSH commit signing, and
 ## Prerequisites
 
 - macOS with zsh as the login shell (the default since macOS Catalina).
-- [Homebrew](https://brew.sh) installed at `/opt/homebrew` (Apple Silicon default). `shell/.zshrc` hard-codes this prefix for completions and nvm. `shell/.zprofile`, linked as `~/.zprofile`, runs Homebrew's `shellenv` command, so you can skip the commands the Homebrew installer prints under "Next steps".
+- [Homebrew](https://brew.sh) installed at `/opt/homebrew` (Apple Silicon default). `shell/.zshrc` hard-codes this prefix for completions. `shell/.zprofile`, linked as `~/.zprofile`, runs Homebrew's `shellenv` command, so you can skip the commands the Homebrew installer prints under "Next steps".
 - `git` (ships with Xcode Command Line Tools).
 
 > Close Codex and review the Claude settings before running `./install.sh --tools` from the stable checkout. The manual steps below cover a fresh installation. `cp -n` leaves existing files unchanged.
@@ -135,11 +135,22 @@ To update an existing plugin, review the upstream changes and the local working 
 Every tool below is optional. Missing tools do not prevent the shell from starting, but their commands and integrations remain unavailable. Install them all to enable every optional feature:
 
 ```sh
-brew install starship fzf zoxide fd eza bat zsh-completions nvm uv gh
+brew install starship fzf zoxide fd eza bat zsh-completions uv gh
 chmod go-w "$(brew --prefix)/share"
 ```
 
 Homebrew leaves its `share` directory group-writable. `compinit` treats that as insecure and aborts, because `zsh-completions` lives inside it, so the `chmod` removes the write permission. `./install.sh --tools` runs it even if `brew install` fails, then exits 1.
+
+For Node, [install the global Vite+ CLI](https://viteplus.dev/guide/) separately. Keep the existing pnpm installation in `~/Library/pnpm/bin`. Check the installer has not added a second copy of the Vite+ setup to the linked `~/.zshrc` or to `~/.zshrc.local`. Open a new shell and run these commands once.
+
+```sh
+vp env off pnpm
+vp env on node
+vp env default lts
+vp env doctor
+```
+
+Check that `node` uses the Vite+ shim and `pnpm` uses your standalone installation. A project's `.node-version` takes precedence over the default. Run `vp env default lts` again to refresh the default.
 
 See the [zsh reference](reference/zsh.md#optional-tools) for what each tool enables. `.gitconfig` uses `gh` as the GitHub credential helper; run `gh auth login` once after installing it.
 
