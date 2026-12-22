@@ -58,5 +58,13 @@ done
 if [ -n "$blocked" ]; then fail "deny: a rule blocks the checkout root or its worktrees:$blocked"
 else pass "deny: the checkout root and its worktrees stay editable"; fi
 
+# --- Saved effort levels ---
+# Levels are saved per exact model ID, so the opus alias needs an entry for each new model.
+if jq -e '.modelSettings["claude-opus-5-6"].effortLevel == "high"' "$SETTINGS" >/dev/null; then
+  pass "effort: claude-opus-5-6, the current opus alias, runs at high"
+else
+  fail "effort: claude-opus-5-6, the current opus alias, runs at high"
+fi
+
 echo
 if [ "$fails" -eq 0 ]; then echo "all claude settings tests passed"; else echo "$fails claude settings test(s) failed"; exit 1; fi
