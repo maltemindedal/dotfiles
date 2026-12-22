@@ -334,10 +334,18 @@ plugins
 
 if [ -n "$TOOLS" ]; then
   if command -v brew >/dev/null; then
+    # A failed install can still leave some tools behind, so fix share/ before exiting.
+    set +e
     brew install starship fzf zoxide fd eza bat zsh-completions nvm uv gh
+    brew_status=$?
+    set -e
+    if [ "$brew_status" -ne 0 ]; then
+      echo "brew install failed. The links and plugins are installed. Fix the error above, then rerun with --tools." >&2
+    fi
     # Homebrew leaves share/ group-writable, and compinit aborts on a group-writable
     # parent of an fpath entry such as share/zsh-completions.
     chmod go-w "$(brew --prefix)/share"
+    [ "$brew_status" -eq 0 ] || exit 1
   else
     echo "Homebrew not found; skipping --tools. See docs/getting-started.md." >&2
   fi

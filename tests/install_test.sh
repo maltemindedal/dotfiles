@@ -63,7 +63,8 @@ EOF
 cat > "$TMP/stubs/brew" <<'EOF'
 #!/bin/sh
 echo "brew $*" >> "$STUB_LOG"
-if [ "$1" = --prefix ]; then echo "$HOME/homebrew"; fi
+if [ "$1" = --prefix ]; then echo "$HOME/homebrew"; exit 0; fi
+case $HOME in */tools-failed) exit 7 ;; esac
 EOF
 chmod +x "$TMP/stubs/git" "$TMP/stubs/brew"
 cp "$TMP/stubs/git" "$TMP/stubs-nobrew/git"
@@ -753,6 +754,16 @@ check "tools: installs the optional tools with brew" \
   grep -qx 'brew install starship fzf zoxide fd eza bat zsh-completions nvm uv gh' "$H.log"
 check "tools: makes Homebrew's share dir writable only by its owner" \
   only_owner_writes "$H/homebrew/share"
+
+# Homebrew may have installed some tools, so a failure must not leave share/ insecure.
+H=$(new_home tools-failed)
+mkdir -p "$H/homebrew/share" && chmod 777 "$H/homebrew/share"
+check "tools, failed brew install: exits 1" status_is 1 run_install "$H" --tools
+check "tools, failed brew install: still makes share writable only by its owner" \
+  only_owner_writes "$H/homebrew/share"
+check "tools, failed brew install: reports the failure" grep -q '^brew install failed' "$H.err"
+check "tools, failed brew install: never claims to be done" test "$(count '^Done' "$H.out")" -eq 0
+check "tools, failed brew install: keeps the links" links_ok "$H"
 
 H=$(new_home nobrew)
 BIN="$TMP/stubs-nobrew"

@@ -140,7 +140,7 @@ brew install starship fzf zoxide fd eza bat zsh-completions nvm uv gh
 chmod go-w "$(brew --prefix)/share"
 ```
 
-Homebrew leaves its `share` directory group-writable. `compinit` treats that as insecure and aborts, because `zsh-completions` lives inside it, so the `chmod` removes the write permission.
+Homebrew leaves its `share` directory group-writable. `compinit` treats that as insecure and aborts, because `zsh-completions` lives inside it, so the `chmod` removes the write permission. `./install.sh --tools` runs it even if `brew install` fails, then exits 1.
 
 See the [zsh reference](reference/zsh.md#optional-tools) for what each tool enables. `.gitconfig` uses `gh` as the GitHub credential helper; run `gh auth login` once after installing it.
 
