@@ -199,7 +199,7 @@ cp -R "$plugins" "$TMP/plugins"
 auto="$plugins/zsh-autosuggestions"
 main=highlighters/main/main-highlighter.zsh
 plugin_fails=0
-plugin_state() { (cd "$plugins" && find . -type f -exec cksum {} + | sort); }
+plugin_state() { (cd "$plugins" && find . -type f -exec cksum {} + 2>/dev/null | sort); }
 plugin_case() { # plugin_case <ok|WARN> <description>
   plugin_state > "$TMP/plugins-before"
   plugin_status=0
@@ -215,6 +215,7 @@ plugin_case() { # plugin_case <ok|WARN> <description>
     echo "FAIL DIAG-06: expected $1 for $2"
     plugin_fails=$((plugin_fails + 1))
   fi
+  chmod -R u+rwX "$plugins"
   rm -rf "$plugins" "$TMP/ran"
   cp -R "$TMP/plugins" "$plugins"
 }
@@ -245,6 +246,19 @@ plugin_case WARN "a changed executable bit"
 mkdir "$auto/highlighters/private-new"
 echo : > "$auto/highlighters/private-new/private-new-highlighter.zsh"
 plugin_case WARN "an untracked script"
+mkdir "$TMP/private-linked"
+echo : > "$TMP/private-linked/linked-highlighter.zsh"
+ln -s "$TMP/private-linked" "$auto/highlighters/linked"
+plugin_case WARN "a linked directory of untracked scripts"
+# The default macOS filesystem ignores case, and zsh can open a file by name in a
+# directory that it cannot list.
+mkdir "$auto/highlighters/upper"
+echo : > "$auto/highlighters/upper/upper-highlighter.ZSH"
+plugin_case WARN "an untracked script with an upper-case suffix"
+mkdir "$auto/highlighters/hidden"
+echo : > "$auto/highlighters/hidden/hidden-highlighter.zsh"
+chmod 311 "$auto/highlighters/hidden"
+plugin_case WARN "a directory that cannot be listed"
 # zsh runs a compiled file that is newer than its script.
 echo : > "$auto/zsh-autosuggestions.zsh.zwc"
 plugin_case WARN "an untracked compiled script"

@@ -161,6 +161,9 @@ def plugin_matches(name, revision):
     def scripts(*args):
         return [entry for entry in run(*args).split("\0") if entry.endswith(".zsh")]
 
+    def stop(error):
+        raise error
+
     try:
         if not direct_parents(top / ".git/HEAD") or run("rev-parse", "--verify", "HEAD") != revision:
             return False
@@ -172,12 +175,15 @@ def plugin_matches(name, revision):
         if f"{name}.zsh" not in pinned or set(scripts("ls-files", "-z")) != set(pinned):
             return False
         # zsh also runs untracked highlighters, and a newer .zwc instead of its script.
+        # It follows linked directories, which os.walk lists but does not enter.
         found = set()
-        for base, directories, files in os.walk(top):
+        for base, directories, files in os.walk(top, onerror=stop):
             if ".git" in directories:
                 directories.remove(".git")
+            if any(os.path.islink(os.path.join(base, directory)) for directory in directories):
+                return False
             found.update(os.path.relpath(os.path.join(base, file), top) for file in files
-                         if file.endswith((".zsh", ".zwc")))
+                         if file.lower().endswith((".zsh", ".zwc")))
         if found != set(pinned):
             return False
         for path, (mode, blob) in pinned.items():
