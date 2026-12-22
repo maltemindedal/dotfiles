@@ -6,7 +6,7 @@ The zsh, Git and SSH config files in this repository each load an optional local
 
 ## zsh: `~/.zshrc.local`
 
-`shell/.zshrc` sources `~/.zshrc.local` if it exists. The local file loads after the aliases, nvm, fzf, and zoxide setup but before the zsh plugins and Starship. It can override any alias or variable defined in `.zshrc`.
+`shell/.zshrc` sources `~/.zshrc.local` if it exists. The local file loads after the aliases, Vite+, fzf, and zoxide setup but before the zsh plugins and Starship. It can override any alias or variable defined in `.zshrc`.
 
 ```sh
 # ~/.zshrc.local
@@ -38,13 +38,7 @@ An `export` inside `if [[ -o interactive ]]; then ... fi` protects less. It keep
 
 ### Installer additions and aliases
 
-If an installer appends a machine-specific script to the linked `~/.zshrc`, move that addition to `~/.zshrc.local` and guard the optional file. For example, use this for Vite+.
-
-```sh
-if [ -f "$HOME/.config/vite-plus/env" ]; then
-  . "$HOME/.config/vite-plus/env"
-fi
-```
+If an installer appends a machine-specific script to the linked `~/.zshrc`, move that addition to `~/.zshrc.local` and guard the optional file. The tracked `.zshrc` already loads `~/.config/vite-plus/env` when present. Keep that setup in one place.
 
 Claude Code copies aliases and functions from this file into the agent's shell. To keep them out of agent shells, define them inside `if [[ -o interactive ]]; then ... fi`, as `.zshrc` does.
 

@@ -323,7 +323,7 @@ if [ -n "$TOOLS" ]; then
   if command -v brew >/dev/null; then
     # A failed install can still leave some tools behind, so fix share/ before exiting.
     set +e
-    brew install starship fzf zoxide fd eza bat zsh-completions nvm uv gh
+    brew install starship fzf zoxide fd eza bat zsh-completions uv gh
     brew_status=$?
     set -e
     if [ "$brew_status" -ne 0 ]; then

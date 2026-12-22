@@ -33,20 +33,6 @@ new_home() {
 # zi <home> <command>: run <command> in an interactive zsh.
 zi() { env -i HOME="$1" PATH=/usr/bin:/bin TERM=dumb zsh -i -c "$2"; }
 
-# fake_node <home> <version>...: install stub Node versions where nvm keeps them.
-fake_node() {
-  h=$1; shift
-  for v; do
-    mkdir -p "$h/.nvm/versions/node/$v/bin"
-    printf '#!/bin/sh\n' > "$h/.nvm/versions/node/$v/bin/node"
-    chmod +x "$h/.nvm/versions/node/$v/bin/node"
-  done
-}
-# nvm_alias <home> <name> <value>: write an nvm alias file.
-nvm_alias() { mkdir -p "$(dirname "$1/.nvm/alias/$2")" && printf '%s\n' "$3" > "$1/.nvm/alias/$2"; }
-# first_path <home>: print the first PATH entry of an interactive shell.
-first_path() { zi "$1" 'print -r -- $path[1]'; }
-
 # --- Startup, aliases, PATH ---
 H=$(fresh_home basic)
 check "startup: writes nothing to stderr" no_stderr zi "$H" true
@@ -87,14 +73,25 @@ check "secrets: the documented example stays out of agent shells" \
 check "secrets: the documented example leaves no key in the shell that ran it" \
   test -z "$(zi "$H" 'my-tool >/dev/null; env; set' | grep -e OPENAI_API_KEY -e dummy-secret)"
 
-# Exercise the documented local setup with and without Vite+.
+# Simulate a managed Node shim with the standalone pnpm installation.
 H=$(new_home vite)
-sed -n '/^if .*vite-plus\/env/,/^fi$/p' "$REPO/docs/guides/machine-specific-overrides.md" > "$H/.zshrc.local"
-check "local: optional Vite+ absent" no_stderr env -i HOME="$H" PATH=/usr/bin:/bin zsh -c 'source ~/.zshrc'
-check "local: missing Vite+ leaves status zero" env -i HOME="$H" PATH=/usr/bin:/bin zsh -c 'source ~/.zshrc'
-mkdir -p "$H/.config/vite-plus"
-echo 'VITE_LOADED=yes' > "$H/.config/vite-plus/env"
-check "local: optional Vite+ present" env -i HOME="$H" PATH=/usr/bin:/bin zsh -c 'source ~/.zshrc && [[ $VITE_LOADED == yes ]]'
+check "Vite+: optional environment absent" no_stderr env -i HOME="$H" PATH=/usr/bin:/bin zsh -c 'source ~/.zshrc'
+check "Vite+: missing environment leaves status zero" env -i HOME="$H" PATH=/usr/bin:/bin zsh -c 'source ~/.zshrc'
+mkdir -p "$H/.config/vite-plus" "$H/vp/bin" "$H/Library/pnpm/bin" "$H/.nvm/alias" "$H/.nvm/versions/node/v24/bin"
+printf 'v24\n' > "$H/.nvm/alias/default"
+for exe in "$H/vp/bin/node" "$H/Library/pnpm/bin/pnpm" "$H/.nvm/versions/node/v24/bin/node"; do
+  printf '%s\n' '#!/bin/sh' 'echo "$0"' > "$exe"
+  chmod +x "$exe"
+done
+printf '%s\n' 'export PATH="$HOME/vp/bin:$PATH"' > "$H/.config/vite-plus/env"
+echo 'NODE_AT_LOCAL=$(command -v node)' > "$H/.zshrc.local"
+check "Vite+: the shim precedes system Node and is available to local settings" \
+  test "$(zi "$H" 'print -r -- "$NODE_AT_LOCAL" "$(node)"')" = "$H/vp/bin/node $H/vp/bin/node"
+check "Vite+: the standalone pnpm stays on PATH" test "$(zi "$H" 'pnpm')" = "$H/Library/pnpm/bin/pnpm"
+check "Vite+: reloading keeps a single shim directory" \
+  test "$(zi "$H" 'source ~/.zshrc; print -r -- ${#${(M)path:#$HOME/vp/bin}}')" = 1
+check "Vite+: no nvm initialisation even with a default installed" \
+  zi "$H" '[[ -z ${NVM_DIR-} && $PATH != *$HOME/.nvm/* && $+functions[nvm] -eq 0 ]]'
 
 # --- Completion dump ---
 H=$(fresh_home completion)
@@ -129,55 +126,6 @@ lost=$(each_var "$H" '[[ ${(P)v} != 7 ]]')
 check "local: ~/.zshrc.local overrides every variable (set it before the local file is sourced)${lost:+: $lost}" \
   test -z "$lost"
 check "local: ~/.zshrc.local can override aliases" test "$(zi "$H" 'alias gs')" = "gs=custom"
-
-# --- nvm default Node on PATH ---
-H=$(new_home nvm_lts)
-fake_node "$H" v22.1.0 v24.9.0 v24.21.0
-nvm_alias "$H" default 'lts/*'
-nvm_alias "$H" 'lts/*' lts/krypton
-nvm_alias "$H" lts/krypton v24.21.0
-check "nvm: follows default -> lts/* -> lts/krypton -> version" \
-  test "$(first_path "$H")" = "$H/.nvm/versions/node/v24.21.0/bin"
-
-H=$(new_home nvm_partial)
-fake_node "$H" v9.11.2 v22.1.0 v24.9.0 v24.10.0
-nvm_alias "$H" default 24
-check "nvm: partial version picks the newest match numerically" \
-  test "$(first_path "$H")" = "$H/.nvm/versions/node/v24.10.0/bin"
-
-H=$(new_home nvm_node)
-fake_node "$H" v9.11.2 v22.1.0 v24.10.0
-nvm_alias "$H" default node
-check "nvm: 'node' picks the newest installed version" \
-  test "$(first_path "$H")" = "$H/.nvm/versions/node/v24.10.0/bin"
-
-H=$(new_home nvm_system)
-fake_node "$H" v24.10.0
-nvm_alias "$H" default system
-check "nvm: 'system' adds nothing to PATH" test "$(first_path "$H")" = "$H/.local/bin"
-
-H=$(new_home nvm_missing)
-fake_node "$H" v24.10.0
-nvm_alias "$H" default v21.0.0
-check "nvm: an uninstalled default adds nothing to PATH" test "$(first_path "$H")" = "$H/.local/bin"
-
-H=$(new_home nvm_none)
-fake_node "$H" v24.10.0
-check "nvm: no default alias adds nothing to PATH" test "$(first_path "$H")" = "$H/.local/bin"
-
-H=$(new_home nvm_loop)
-fake_node "$H" v24.10.0
-nvm_alias "$H" default a
-nvm_alias "$H" a default
-check "nvm: an alias loop terminates and adds nothing" test "$(first_path "$H")" = "$H/.local/bin"
-
-H=$(new_home nvm_bad_pattern)
-fake_node "$H" v24.10.0
-nvm_alias "$H" default '24('
-printf 'LOCAL_MARK=loaded\n' > "$H/.zshrc.local"
-check "nvm: a malformed alias does not abort the rest of .zshrc" \
-  test "$(zi "$H" 'print -r -- $LOCAL_MARK' 2>/dev/null)" = loaded
-check "nvm: a malformed alias prints no error" no_stderr zi "$H" true
 
 # A different identity in the agent must not prevent loading the signing key.
 H=$(new_home identities)

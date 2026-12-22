@@ -144,32 +144,10 @@ if [[ -o interactive ]]; then
   alias py='uv run python'
 fi
 
-# --- NVM ---
-# nvm's default Node goes on PATH directly, so node, npm, npx and global npm tools work in
-# every shell and in scripts. Loading nvm itself costs ~0.5s, so the `nvm` function loads it
-# on first use. That function is self-contained so it still works when copied on its own,
-# such as into a Claude Code shell snapshot, and it unsets itself first so a failed load
-# ends in "command not found" instead of recursing. It loads nvm's completion only in
-# interactive shells: the snapshot copies `compdef` without its data, so it errors there.
-export NVM_DIR="$HOME/.nvm"
-() {
-  # Follow the alias chain (default -> lts/* -> lts/krypton -> v24.21.0; capped in case of a
-  # loop), then take the newest installed match, as nvm does for partial versions like "24".
-  local v=default i
-  for i in {1..10}; do [[ -r $NVM_DIR/alias/$v ]] && v=$(<$NVM_DIR/alias/$v) || break; done
-  v=${v#v}
-  local pat='*'
-  [[ $v == (node|stable) ]] || pat="${(b)v}(|.*)"   # (b): alias text is literal, not a pattern
-  local -a nodes=($NVM_DIR/versions/node/v${~pat}/bin/node(N-*nOn))
-  (( $#nodes )) && path=(${nodes[1]:h} $path)
-}
-if [ -s /opt/homebrew/opt/nvm/nvm.sh ]; then
-  nvm() {
-    unset -f nvm
-    \. /opt/homebrew/opt/nvm/nvm.sh --no-use   # the default is already on PATH
-    [[ -o interactive && -s /opt/homebrew/opt/nvm/etc/bash_completion.d/nvm ]] && \. /opt/homebrew/opt/nvm/etc/bash_completion.d/nvm
-    nvm "$@"
-  }
+# Vite+ selects Node per project. Load after compinit for interactive completions.
+# Choose managed Node and system pnpm once during setup, never at shell startup.
+if [ -f "$HOME/.config/vite-plus/env" ]; then
+  source "$HOME/.config/vite-plus/env"
 fi
 
 # --- Tool Initializations ---

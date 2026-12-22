@@ -717,7 +717,7 @@ H=$(new_home tools)
 mkdir -p "$H/homebrew/share" && chmod 777 "$H/homebrew/share"
 check "tools: exits 0" run_install "$H" --tools
 check "tools: installs the optional tools with brew" \
-  grep -qx 'brew install starship fzf zoxide fd eza bat zsh-completions nvm uv gh' "$H.log"
+  grep -qx 'brew install starship fzf zoxide fd eza bat zsh-completions uv gh' "$H.log"
 check "tools: makes Homebrew's share dir writable only by its owner" \
   only_owner_writes "$H/homebrew/share"
 

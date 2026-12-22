@@ -8,7 +8,6 @@ Source of truth: [`shell/.zshrc`](../../shell/.zshrc), installed as `~/.zshrc`, 
 |----------|-------|---------|
 | `BUN_INSTALL` | `$HOME/.bun` | Bun install root; `$BUN_INSTALL/bin` is prepended to `PATH` |
 | `PNPM_HOME` | `$HOME/Library/pnpm` | pnpm home; `$PNPM_HOME/bin` (global binaries, pnpm 11 and later) is prepended to `PATH` |
-| `NVM_DIR` | `$HOME/.nvm` | nvm data dir |
 | `HISTFILE` | `~/.zsh_history` | History file |
 | `HISTSIZE` / `SAVEHIST` | `100000` | History size in memory / on disk |
 | `FZF_DEFAULT_COMMAND` | `fd --type f --hidden --exclude .git` | Only set when `fd` is installed |
@@ -144,7 +143,7 @@ Missing tools do not prevent shell startup. `.zshrc` checks before it runs tool 
 | `eza` | Replaces `ls` family aliases |
 | `bat` | Replaces `cat` |
 | `zsh-completions` | Extra completions via `/opt/homebrew/share/zsh-completions` |
-| `nvm` | The only Node version manager. At startup `.zshrc` resolves nvm's `default` alias the way nvm does (for example `lts/*` → `lts/krypton` → the release nvm last recorded for that line; a partial version such as `24` → the newest installed match) and prepends that version's `bin` to `PATH`, so `node`, `npm`, `npx` and global npm tools work in every shell and script. `nvm` itself is a shell function that sources `/opt/homebrew/opt/nvm/nvm.sh --no-use` on first call, then replaces itself. It loads nvm's completion only in interactive shells |
+| `vite-plus` | Loads `~/.config/vite-plus/env` when present. Its shims select Node for each project. Keep pnpm in system-first mode so `$PNPM_HOME/bin` supplies it. See [Getting started](../getting-started.md). |
 | `uv` | Backs the `py` alias |
 | `bun` | Completions from `$BUN_INSTALL/_bun`, which the bun installer writes. Loaded only in interactive shells |
 
