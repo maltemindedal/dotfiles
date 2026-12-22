@@ -6,6 +6,15 @@
   },
   "includeCoAuthoredBy": false,
   "permissions": {
+    "deny": [
+      "Edit(~/Developer/dotfiles/agents/**)",
+      "Edit(~/Developer/dotfiles/claude/**)",
+      "Edit(~/Developer/dotfiles/git/**)",
+      "Edit(~/Developer/dotfiles/shell/**)",
+      "Edit(~/Developer/dotfiles/ssh/**)",
+      "Edit(~/Developer/dotfiles/.agents/**)",
+      "Edit(~/Developer/dotfiles/dotfiles)"
+    ],
     "defaultMode": "auto"
   },
   "model": "opus",
