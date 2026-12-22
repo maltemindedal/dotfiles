@@ -69,6 +69,10 @@ AGENTS.md                             guidelines for agents working in this repo
 
 **Startup time.** `compinit` performs its security check, and looks for new completion functions, at most once a day. The completion dump is then compiled with `zcompile`, which cut startup by about a quarter (12 ms) in a Linux benchmark. The default Node version goes on `PATH` directly, and a wrapper function loads nvm itself on first use, which saves about 0.5 seconds per shell start. Homebrew's `shellenv` command runs from `.zprofile` once per login instead of from `.zshrc` for every interactive shell.
 
+**Startup savings left out.** A Linux audit measured these options. Caching the fzf, zoxide and Starship init output would save 10 to 12 ms, but the cache goes stale after `brew upgrade` unless its key tracks the binary path. Skipping the SSH agent check would save 3 to 6 ms, but commit signing needs it. Compiling `.zshrc` or the plugins saves at most 2 ms, and every pull undoes it. Loading 100,000 history lines adds about 55 ms before the first prompt, but a lower `SAVEHIST` drops older history.
+
+**Trusted startup code.** The `eval` and `source` lines for fzf, zoxide and Starship, and `Invoke-Expression` in the PowerShell profile, are the init lines each vendor documents. User-writable directories come first on `PATH` because they have the same trust level as `~/.zshrc` itself. The PowerShell profile does not guard Starship. Windows setup requires it, and the error tells the user it is missing. `.gitconfig` leaves `transfer.fsckObjects` unset because setting it changes behaviour without a reported problem.
+
 **Shell snapshots.** Claude Code sources `.zshrc` without a terminal editor. Keep `PATH`, lazy nvm and `~/.zshrc.local` available there. Only interactive shells build the completion dump, bind keys, initialise fzf and zoxide, load ZLE plugins or start Starship. This keeps editor hooks and prompt code out of the snapshot.
 
 **Load order.** Plugins wrap ZLE widgets, so they load after `compinit`, fzf, and zoxide. Autosuggestions load before syntax highlighting, and Starship loads last. `~/.zshrc.local` loads before the plugins.
