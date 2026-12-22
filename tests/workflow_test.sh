@@ -39,13 +39,17 @@ strict() {
     ! code "$1" | grep -q continue-on-error
 }
 
-# triggered <file>: the gate runs on macOS for every pull request. No condition or
+# triggered <file>: the gate runs on macOS for every pull request and push to main. No condition or
 # shell can bypass it, and tests/lint.sh gets the history it needs.
 triggered() {
-  code "$1" | grep -qx '  pull_request:' && ! code "$1" | grep -q pull_request_target &&
+  [ "$(code "$1" | awk '/^on:/ { on = 1; print; next } /^[^ ]/ { on = 0 } on && NF')" = 'on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:' ] &&
     code "$1" | grep -Eq '^    runs-on: macos-[0-9]+$' && ! code "$1" | grep -q 'shell:' &&
     code "$1" | grep -Eq '^ +fetch-depth: 0( |$)' &&
-    [ "$(code "$1" | sed -n 's/^ *\(- \)\{0,1\}if: *//p')" = '${{ !success() }}' ]
+    [ "$(code "$1" | sed -n "s/^ *\(- \)\{0,1\}[\"']\{0,1\}if[\"']\{0,1\} *: *//p")" = '${{ !success() }}' ]
 }
 
 if [ ! -f "$WORKFLOW" ]; then
@@ -58,7 +62,7 @@ for f in .github/workflows/*.yml .github/workflows/*.yaml; do
   check "CI-01: $f grants its token only contents: read" read_only "$f"
 done
 check "CI-02: $WORKFLOW runs the strict command from AGENTS.md" strict "$WORKFLOW"
-check "CI-02: $WORKFLOW always runs it for a pull request" triggered "$WORKFLOW"
+check "CI-02: $WORKFLOW runs it for every pull request and push to main" triggered "$WORKFLOW"
 
 # rejects <description> <check> <sed script>: the check fails on the changed copy.
 rejects() {
@@ -81,6 +85,11 @@ rejects "a command that covers one step only" strict 's/verify\.sh all/verify.sh
 rejects "a gate that cannot fail the job" strict 's/^    runs-on:.*/&\
     continue-on-error: true/'
 rejects "a missing pull request trigger" triggered '/^  pull_request:/d'
+rejects "a filter on pull requests" triggered 's/^  pull_request:/&\
+    paths-ignore: ["**"]/'
+rejects "a missing push trigger" triggered '/^  push:/,/^    branches:/d'
+rejects "a quoted condition" triggered 's/^    runs-on:.*/&\
+    "if": false/'
 rejects "a trigger with a write token" triggered 's/^  pull_request:/&\
   pull_request_target:/'
 rejects "a condition on the job" triggered 's/^    runs-on:.*/&\
