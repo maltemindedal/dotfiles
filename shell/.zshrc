@@ -144,8 +144,8 @@ if [[ -o interactive ]]; then
   alias py='uv run python'
 fi
 
-# Vite+ selects Node per project. Load after compinit for interactive completions.
-# Choose managed Node and system pnpm once during setup, never at shell startup.
+# Load Vite+ after compinit for completions and after PNPM_HOME so its Node and
+# pnpm shims take precedence. Keep PNPM_HOME/bin for other global commands.
 if [ -f "$HOME/.config/vite-plus/env" ]; then
   source "$HOME/.config/vite-plus/env"
 fi

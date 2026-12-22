@@ -73,13 +73,13 @@ check "secrets: the documented example stays out of agent shells" \
 check "secrets: the documented example leaves no key in the shell that ran it" \
   test -z "$(zi "$H" 'my-tool >/dev/null; env; set' | grep -e OPENAI_API_KEY -e dummy-secret)"
 
-# Simulate a managed Node shim with the standalone pnpm installation.
+# Both shims must win even if an older pnpm is still installed.
 H=$(new_home vite)
 check "Vite+: optional environment absent" no_stderr env -i HOME="$H" PATH=/usr/bin:/bin zsh -c 'source ~/.zshrc'
 check "Vite+: missing environment leaves status zero" env -i HOME="$H" PATH=/usr/bin:/bin zsh -c 'source ~/.zshrc'
 mkdir -p "$H/.config/vite-plus" "$H/vp/bin" "$H/Library/pnpm/bin" "$H/.nvm/alias" "$H/.nvm/versions/node/v24/bin"
 printf 'v24\n' > "$H/.nvm/alias/default"
-for exe in "$H/vp/bin/node" "$H/Library/pnpm/bin/pnpm" "$H/.nvm/versions/node/v24/bin/node"; do
+for exe in "$H/vp/bin/node" "$H/vp/bin/pnpm" "$H/Library/pnpm/bin/pnpm" "$H/Library/pnpm/bin/global-tool" "$H/.nvm/versions/node/v24/bin/node"; do
   printf '%s\n' '#!/bin/sh' 'echo "$0"' > "$exe"
   chmod +x "$exe"
 done
@@ -87,7 +87,12 @@ printf '%s\n' 'export PATH="$HOME/vp/bin:$PATH"' > "$H/.config/vite-plus/env"
 echo 'NODE_AT_LOCAL=$(command -v node)' > "$H/.zshrc.local"
 check "Vite+: the shim precedes system Node and is available to local settings" \
   test "$(zi "$H" 'print -r -- "$NODE_AT_LOCAL" "$(node)"')" = "$H/vp/bin/node $H/vp/bin/node"
-check "Vite+: the standalone pnpm stays on PATH" test "$(zi "$H" 'pnpm')" = "$H/Library/pnpm/bin/pnpm"
+check "Vite+: the pnpm shim wins after startup and reload" \
+  test "$(zi "$H" 'pnpm; source ~/.zshrc; pnpm')" = "$H/vp/bin/pnpm
+$H/vp/bin/pnpm"
+check "Vite+: other pnpm globals stay available" test "$(zi "$H" 'global-tool')" = "$H/Library/pnpm/bin/global-tool"
+check "Vite+: shell snapshots use the managed pnpm" \
+  test "$(env -i HOME="$H" PATH=/usr/bin:/bin zsh -c 'source ~/.zshrc && pnpm')" = "$H/vp/bin/pnpm"
 check "Vite+: reloading keeps a single shim directory" \
   test "$(zi "$H" 'source ~/.zshrc; print -r -- ${#${(M)path:#$HOME/vp/bin}}')" = 1
 check "Vite+: no nvm initialisation even with a default installed" \
