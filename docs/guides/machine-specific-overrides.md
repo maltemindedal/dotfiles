@@ -1,6 +1,6 @@
 # Machine-specific overrides
 
-Use local override files to add settings for one machine, such as secrets, absolute paths, and work-specific aliases, without modifying tracked files.
+Use local override files to add settings for one machine, such as absolute paths and work-specific aliases, without modifying tracked files.
 
 Both config files in this repository load an optional local file that is not tracked in git.
 
@@ -10,9 +10,33 @@ Both config files in this repository load an optional local file that is not tra
 
 ```sh
 # ~/.zshrc.local
-export OPENAI_API_KEY="..."
-alias work='cd ~/Developer/work'
+if [[ -o interactive ]]; then
+  alias work='cd ~/Developer/work'
+
+  # Read the key from the login keychain and give it to this command only.
+  my-tool() {
+    local key
+    key=$(security find-generic-password -a "$USER" -s openai-api-key -w) || return
+    OPENAI_API_KEY="$key" command my-tool "$@"
+  }
+fi
 ```
+
+### Secrets
+
+Do not write `export OPENAI_API_KEY="..."` in this file. Non-interactive shells load it too, so every shell a coding agent starts, and every command run there, would receive the key.
+
+Store the key once. With `-w` last, `security` prompts for it, which keeps it out of your shell history:
+
+```sh
+security add-generic-password -a "$USER" -s openai-api-key -T "" -w
+```
+
+`security` can normally read an item it created without asking. `-T ""` removes that access, so macOS asks you before each read. If you choose Always Allow, anything that runs as you, agents included, can read the key with the same command.
+
+An `export` inside `if [[ -o interactive ]]; then ... fi` protects less. It keeps the key out of the non-interactive shells that load this file, but every process started from your terminal still inherits it, including an agent.
+
+### Installer additions and aliases
 
 If an installer appends a machine-specific script to the linked `~/.zshrc`, move that addition to `~/.zshrc.local` and guard the optional file. For example, use this for Vite+.
 
@@ -22,7 +46,7 @@ if [ -f "$HOME/.config/vite-plus/env" ]; then
 fi
 ```
 
-Claude Code copies aliases from this file into the agent's shell. To keep an alias out of agent shells, define it inside `if [[ -o interactive ]]; then ... fi`, as `.zshrc` does.
+Claude Code copies aliases and functions from this file into the agent's shell. To keep them out of agent shells, define them inside `if [[ -o interactive ]]; then ... fi`, as `.zshrc` does.
 
 Run `reload`, an alias for `exec zsh`, to apply the changes.
 
