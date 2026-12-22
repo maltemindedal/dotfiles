@@ -21,8 +21,26 @@ cp -R "$REPO/lib" "$REPO/shell" "$REPO/git" "$REPO/ssh" "$REPO/agents" "$REPO/cl
 git init -q -b test/doctor "$root"
 git -C "$root" config status.branch true
 git -C "$root" add shell/.zshrc tests/snapshot_test.sh
-git -C "$root" -c user.name=Fixture -c user.email="$(git config -f "$root/git/.gitconfig" user.email)" \
+email=$(git config -f "$root/git/.gitconfig" user.email)
+git -C "$root" -c user.name=Fixture -c user.email="$email" \
   commit -qm "test: initialise the doctor fixture"
+# Pin two local plugin repositories. Their changed docs and untracked notes are healthy.
+plugins="$HOME/.zsh/plugins"
+for name in zsh-autosuggestions zsh-syntax-highlighting; do
+  dir="$plugins/$name"
+  mkdir -p "$dir/highlighters/main"
+  echo "# $name" > "$dir/$name.zsh"
+  echo "# main" > "$dir/highlighters/main/main-highlighter.zsh"
+  chmod +x "$dir/highlighters/main/main-highlighter.zsh"
+  echo docs > "$dir/README.md"
+  git init -q -b main "$dir"
+  git -C "$dir" add .
+  git -C "$dir" -c user.name=Fixture -c user.email="$email" commit -qm "$name"
+  echo changed >> "$dir/README.md"
+  echo notes > "$dir/private-notes"
+  sed "s/^\([[:blank:]]*plugin $name \).*/\1$(git -C "$dir" rev-parse HEAD)/" "$root/install.sh" > "$TMP/pinned"
+  cat "$TMP/pinned" > "$root/install.sh"
+done
 printf '*\n!private-local-path\n' > "$root/.git/info/exclude"
 sed -En 's|^[[:blank:]]*link[[:blank:]]+([^[:blank:]]+)[[:blank:]]+"\$HOME/([^"]+)"[[:blank:]]*(#.*)?$|\1 \2|p' "$root/install.sh" |
   while read -r src dst; do
@@ -177,6 +195,119 @@ for declaration in 'other_link shell/.zprofile "$HOME/.zprofile"' \
 done
 mv "$TMP/original" "$root/install.sh"
 echo "ok   DIAG-03: checks reformatted links and refuses incomplete or ambiguous declarations"
+
+# Every shell sources both plugins. Apply each change to one copy at a time
+# and restore both afterwards. The other plugin must stay healthy.
+cp -R "$plugins" "$TMP/plugins"
+auto="$plugins/zsh-autosuggestions"
+main=highlighters/main/main-highlighter.zsh
+plugin_fails=0
+plugin_state() { (cd "$plugins" && find . -type f -exec cksum {} + | sort); }
+plugin_case() { # plugin_case <ok|WARN> <description>
+  plugin_state > "$TMP/plugins-before"
+  plugin_status=0
+  "$doctor" doctor < /dev/null > "$TMP/plugins-out" 2>&1 || plugin_status=$?
+  plugin_state > "$TMP/plugins-after"
+  want=$baseline
+  if [ "$1" = WARN ]; then want=1; fi
+  if [ "$plugin_status" -ne "$want" ] ||
+     ! grep -q "^$1 .*zsh-autosuggestions" "$TMP/plugins-out" ||
+     ! grep -q '^ok .*zsh-syntax-highlighting' "$TMP/plugins-out" ||
+     grep -Eq 'private-|Traceback' "$TMP/plugins-out" || [ -e "$TMP/ran" ] ||
+     ! cmp -s "$TMP/plugins-before" "$TMP/plugins-after"; then
+    echo "FAIL DIAG-06: expected $1 for $2"
+    plugin_fails=$((plugin_fails + 1))
+  fi
+  rm -rf "$plugins" "$TMP/ran"
+  cp -R "$TMP/plugins" "$plugins"
+}
+mv "$auto" "$TMP/private-gone"
+plugin_case WARN "a missing plugin"
+mv "$auto" "$TMP/private-plugin"
+ln -s "$TMP/private-plugin" "$auto"
+plugin_case WARN "a linked plugin directory"
+mv "$auto/.git" "$TMP/private-git"
+ln -s "$TMP/private-git" "$auto/.git"
+plugin_case WARN "a linked Git directory"
+mv "$auto/highlighters" "$TMP/private-highlighters"
+ln -s "$TMP/private-highlighters" "$auto/highlighters"
+plugin_case WARN "a linked directory of scripts"
+mv "$auto/zsh-autosuggestions.zsh" "$TMP/private-script"
+ln -s "$TMP/private-script" "$auto/zsh-autosuggestions.zsh"
+plugin_case WARN "a linked startup script"
+echo 'private-command' >> "$auto/$main"
+plugin_case WARN "a changed script"
+rm "$auto/$main"
+plugin_case WARN "a deleted script"
+echo 'private-command' >> "$auto/$main"
+git -C "$auto" add "$main"
+plugin_case WARN "a staged script change"
+chmod -x "$auto/$main"
+plugin_case WARN "a changed executable bit"
+# zsh-syntax-highlighting sources every highlighter it finds, tracked or not.
+mkdir "$auto/highlighters/private-new"
+echo : > "$auto/highlighters/private-new/private-new-highlighter.zsh"
+plugin_case WARN "an untracked script"
+# zsh runs a compiled file that is newer than its script.
+echo : > "$auto/zsh-autosuggestions.zsh.zwc"
+plugin_case WARN "an untracked compiled script"
+echo 'private-command' >> "$auto/$main"
+git -C "$auto" add "$main"
+git -C "$auto" replace HEAD "$(git -C "$auto" -c user.name=Fixture -c user.email="$email" commit-tree -m private "$(git -C "$auto" write-tree)")"
+plugin_case WARN "a replaced commit"
+mkdir "$auto/highlighters/private-new"
+echo : > "$auto/highlighters/private-new/private-new.zsh"
+git -C "$auto" add highlighters/private-new
+plugin_case WARN "a staged new script"
+git -C "$auto" rm -q --cached zsh-autosuggestions.zsh
+plugin_case WARN "an untracked startup script"
+git -C "$auto" -c user.name=Fixture -c user.email="$email" -c commit.gpgsign=false \
+  commit -q --allow-empty -m private-commit
+plugin_case WARN "a different revision with the same files"
+git -C "$auto" add README.md private-notes
+plugin_case ok "staged documentation"
+
+# Git can run each of these programs when it compares files or reads the index.
+printf '#!/bin/sh\ntouch "%s"\ncat\n' "$TMP/ran" > "$TMP/program"
+chmod +x "$TMP/program"
+for key in core.fsmonitor diff.external diff.probe.command diff.probe.textconv filter.probe.clean; do
+  git -C "$auto" config "$key" "$TMP/program"
+done
+echo '*.zsh diff=probe filter=probe' > "$auto/.git/info/attributes"
+git -C "$auto" update-index --fsmonitor < /dev/null 2>/dev/null
+touch "$auto/$main"
+rm -f "$TMP/ran"
+plugin_case ok "programs in the plugin's Git config"
+tree=$(git -C "$auto" rev-parse 'HEAD^{tree}')
+rm -f "$auto/.git/objects/$(echo "$tree" | cut -c1-2)/$(echo "$tree" | cut -c3-)"
+git -C "$auto" config core.repositoryformatversion 1
+git -C "$auto" config extensions.partialClone origin
+git -C "$auto" config remote.origin.promisor true
+git -C "$auto" config remote.origin.url "$TMP"
+printf '#!/bin/sh\ntouch "%s"\nexit 1\n' "$TMP/ran" > "$TMP/program"
+git -C "$auto" config remote.origin.uploadpack "$TMP/program"
+plugin_case WARN "a missing object without fetching it"
+
+# A partial or ambiguous plugin list must never look like a complete check.
+cp "$root/install.sh" "$TMP/original"
+pin=$(git -C "$auto" rev-parse HEAD)
+for edit in "s|^\([[:blank:]]*\)plugin zsh-autosuggestions|\1other_plugin zsh-autosuggestions|" \
+  "s|^\([[:blank:]]*plugin\) zsh-syntax-highlighting|\1 zsh-autosuggestions|" \
+  "s|$pin|$(echo "$pin" | cut -c1-12)|" 's|plugin zsh-autosuggestions|plugin ../private-plugin|' \
+  's|^plugins() {|private_plugins() {|'; do
+  sed "$edit" "$TMP/original" > "$root/install.sh"
+  if "$doctor" doctor > "$TMP/invalid" 2>&1 || cmp -s "$TMP/original" "$root/install.sh" ||
+     ! grep -q '^WARN Cannot read installer plugins$' "$TMP/invalid" || grep -q 'private' "$TMP/invalid"; then
+    echo "FAIL DIAG-06: accepted an incomplete or ambiguous plugin list ($edit)"
+    plugin_fails=$((plugin_fails + 1))
+  fi
+done
+sed "s|^[[:blank:]]*plugin zsh-autosuggestions.*|plugin  zsh-autosuggestions  $pin  # reviewed|" \
+  "$TMP/original" > "$root/install.sh"
+plugin_case ok "a reformatted declaration"
+mv "$TMP/original" "$root/install.sh"
+if [ "$plugin_fails" -gt 0 ]; then exit 1; fi
+echo "ok   DIAG-06: both plugins match their pinned revision and scripts without running programs"
 
 mv "$HOME/.cursor/cli-config.json" "$TMP/live.json"
 ln -s "$root/cursor/cli-config.json" "$HOME/.cursor/cli-config.json"

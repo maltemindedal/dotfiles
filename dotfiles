@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check the installed macOS configuration."""
+import hashlib
 import os
 import re
 import stat
@@ -118,28 +119,80 @@ def snapshot():
         return check("Isolated zsh snapshot", result.returncode == 0)
 
 
-def installer_links(text):
+def installer_calls(text, function, arguments):
     # Read the declarative body as data. A partial list could hide drift.
-    blocks = re.findall(r"^[ \t]*links\(\)[ \t]*\{[ \t]*\n(.*?)^[ \t]*\}[ \t]*$",
+    blocks = re.findall(rf"^[ \t]*{function}\(\)[ \t]*\{{[ \t]*\n(.*?)^[ \t]*\}}[ \t]*$",
                         text, re.M | re.S)
     if len(blocks) != 1:
         return []
-    links = []
-    targets = set()
+    calls = []
     for line in blocks[0].splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
             continue
-        match = re.fullmatch(r'link[ \t]+([\w./-]+)[ \t]+"\$HOME/([\w./-]+)"(?:[ \t]+#.*)?', line)
+        match = re.fullmatch(arguments + r"(?:[ \t]+#.*)?", line)
         if not match:
             return []
-        source, target = match.groups()
-        if target in targets or any(part in ("", ".", "..")
-                                    for path in (source, target) for part in path.split("/")):
-            return []
-        links.append((source, target))
-        targets.add(target)
+        calls.append(match.groups())
+    return calls
+
+
+def installer_links(text):
+    links = installer_calls(text, "links", r'link[ \t]+([\w./-]+)[ \t]+"\$HOME/([\w./-]+)"')
+    if len({target for _, target in links}) != len(links):
+        return []
+    if any(part in ("", ".", "..") for link in links for path in link for part in path.split("/")):
+        return []
     return links
+
+
+def installer_plugins(text):
+    plugins = installer_calls(text, "plugins", r"plugin[ \t]+([\w-]+)[ \t]+([0-9a-f]{40})")
+    return plugins if len({name for name, _ in plugins}) == len(plugins) else []
+
+
+def plugin_matches(name, revision):
+    # Apply the rules of plugin_matches in install.sh, but hash the files here.
+    # git diff can rewrite the index or run a filter from the clone's own config.
+    top = HOME / ".zsh/plugins" / name
+
+    def run(*args):
+        return git("--no-replace-objects", "-C", str(top), "--git-dir=.git", "--work-tree=.", "-c", "core.fsmonitor=false", *args)
+
+    def scripts(*args):
+        return [entry for entry in run(*args).split("\0") if entry.endswith(".zsh")]
+
+    try:
+        if not direct_parents(top / ".git/HEAD") or run("rev-parse", "--verify", "HEAD") != revision:
+            return False
+        pinned = {}
+        for entry in scripts("ls-tree", "-rz", "--full-tree", revision):
+            details, path = entry.split("\t", 1)
+            mode, _, blob = details.split()
+            pinned[path] = mode, blob
+        if f"{name}.zsh" not in pinned or set(scripts("ls-files", "-z")) != set(pinned):
+            return False
+        # zsh also runs untracked highlighters, and a newer .zwc instead of its script.
+        found = set()
+        for base, directories, files in os.walk(top):
+            if ".git" in directories:
+                directories.remove(".git")
+            found.update(os.path.relpath(os.path.join(base, file), top) for file in files
+                         if file.endswith((".zsh", ".zwc")))
+        if found != set(pinned):
+            return False
+        for path, (mode, blob) in pinned.items():
+            script = top / path
+            info = script.lstat()
+            if not direct_parents(script) or not stat.S_ISREG(info.st_mode):
+                return False
+            content = script.read_bytes()
+            if (hashlib.sha1(b"blob %d\0" % len(content) + content).hexdigest() != blob
+                    or bool(info.st_mode & stat.S_IXUSR) != (mode == "100755")):
+                return False
+        return (top / f"{name}.zsh").stat().st_size > 0
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return False
 
 
 def doctor():
@@ -152,6 +205,8 @@ def doctor():
     try:
         for name in git("rev-parse", "--local-env-vars").splitlines():
             os.environ.pop(name, None)
+        # A partial clone could otherwise fetch a missing object during a check.
+        os.environ["GIT_NO_LAZY_FETCH"] = "1"
         if not ROOT.samefile(git("rev-parse", "--show-toplevel")):
             return check("Expected a Git checkout at the dotfiles root", False)
     except (OSError, ValueError, subprocess.CalledProcessError):
@@ -172,6 +227,12 @@ def doctor():
         except OSError:
             linked = False
         failures += check(f"~/{target} linked to {source}", linked)
+
+    plugins = installer_plugins(installer)
+    if not plugins:
+        failures += check("Cannot read installer plugins", False)
+    for name, revision in plugins:
+        failures += check(f"{name} scripts match the pinned revision", plugin_matches(name, revision))
 
     if tomllib:
         failures += compare_settings("Codex", "codex/config.toml", ".codex/config.toml", tomllib.loads)

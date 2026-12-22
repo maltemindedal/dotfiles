@@ -35,6 +35,7 @@ On macOS a sandbox can make Git print a `DARWIN_USER_TEMP_DIR` warning on stderr
   - `shell/.zprofile`: a case in `tests/zprofile_test.sh` and the login shell section of `docs/reference/zsh.md`.
   - `install.sh`: `tests/install_test.sh`, `docs/getting-started.md` and the installation text in `README.md`.
   - Keep `links()` declarative. Use one `link source "$HOME/target"` per line with simple relative paths. If the syntax changes, update `dotfiles`, `tests/doctor_test.sh` and `tests/docs_test.sh` together.
+  - Keep `plugins()` declarative too, with one `plugin name revision` per line and a full commit ID. If the syntax or the rules in `plugin_matches` change, update `dotfiles`, `tests/doctor_test.sh` and step 3 of `docs/getting-started.md` together.
   - A link target in `install.sh`: `links_ok` and the link and backup counts in `tests/install_test.sh`, step 2 of `docs/getting-started.md`, the layouts in `docs/architecture/overview.md` and `README.md`, and `docs/guides/windows-setup.md` for files Windows also uses.
   - A merged file in `install.sh` (`merge toml|json`): the merge cases in `tests/install_test.sh`, the `cp -n` line in step 2 of `docs/getting-started.md`, the `merged into` line in `docs/architecture/overview.md` and the `README.md` layout. Track only keys the user sets, not keys the app writes itself.
   - The `brew install` list: the identical string in `tests/install_test.sh` and `docs/getting-started.md`, plus the optional-tool lists in `README.md` and `docs/reference/zsh.md`.

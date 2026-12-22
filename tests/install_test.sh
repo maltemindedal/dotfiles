@@ -36,6 +36,10 @@ case "$HOME:$*" in
 esac
 [ "$1" = config ] && exec "$REAL_GIT" "$@"
 [ "$1" = -C ] || exit 1
+# The doctor needs real clones. Fetch them from local copies of the plugins.
+case $HOME in
+  */ownership) exec "$REAL_GIT" -c "url.${HOME%/*}/upstream/.insteadOf=https://github.com/zsh-users/" "$@" ;;
+esac
 dir=$2
 case $3 in
   init) mkdir "$dir/.git" ;;
@@ -220,10 +224,23 @@ H=$(new_home ownership)
 # Doctor must see a clean checkout even when the developer has pending edits.
 mkdir "$FIX/tests"
 cp "$REPO/tests/snapshot_test.sh" "$FIX/tests/"
+# Pin local plugin repositories so the installer and doctor check real files.
+FIXTURE_EMAIL=$(real_git "$H" config -f "$FIX/git/.gitconfig" user.email)
+for name in zsh-autosuggestions zsh-syntax-highlighting; do
+  dir="$TMP/upstream/$name"
+  mkdir -p "$dir"
+  echo "# $name" > "$dir/$name.zsh"
+  real_git "$H" init -q -b main "$dir"
+  real_git "$H" -C "$dir" add .
+  real_git "$H" -C "$dir" -c user.name=Fixture -c user.email="$FIXTURE_EMAIL" commit -qm "$name"
+  pin=$(real_git "$H" -C "$dir" rev-parse HEAD)
+  sed "s/^\([[:blank:]]*plugin $name \).*/\1$pin/" "$FIX/install.sh" > "$TMP/pinned"
+  cat "$TMP/pinned" > "$FIX/install.sh"
+done
 real_git "$H" init -q -b test/recovery "$FIX"
 real_git "$H" -C "$FIX" add -f .
 real_git "$H" -C "$FIX" -c user.name=Fixture \
-  -c user.email="$(real_git "$H" config -f "$FIX/git/.gitconfig" user.email)" \
+  -c user.email="$FIXTURE_EMAIL" \
   commit -qm "test: initialise the recovery fixture"
 INSTALL="$FIX/install.sh"
 installed_doctor() {
