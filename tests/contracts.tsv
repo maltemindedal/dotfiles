@@ -9,7 +9,6 @@ CFG-02	install	Reject ambiguous settings before modifying the home.
 AUTH-01	install	Require explicit approval before replacing existing policy.
 AUTH-02	install	Recheck link parents and Claude policy approval before replacing a target.
 GIT-01	signing	Sign with the selected identity and verify with the configured signers.
-GIT-02	gitconfig	Preserve neighbouring files and the original commit message on filter failure.
 GIT-03	install	Preserve active Git signers file overrides and stop on config read errors.
 GIT-04	install	Stop on signer read errors and recheck signing paths before writing.
 SHELL-01	snapshot	Keep snapshots quiet and skip interactive tools, plugins and completions.
@@ -22,8 +21,11 @@ DIAG-02	doctor	Check the installed checkout independently of the caller and omit
 DIAG-03	doctor	Check the complete installer link block or report an incomplete check.
 DIAG-04	doctor	Check only a regular signers file at an absolute path after Git expansion.
 DIAG-05	doctor	Report linked parents and redirected signing files without printing their destinations.
+DIAG-06	doctor	Check both plugins against their pinned revision and tracked zsh scripts without running programs from their Git config, or report an incomplete check.
 CLOUD-01	claude_cloud_setup	Preserve previous cloud settings, instructions and unrelated fields.
 VERIFY-01	verify	Run verification in the intended checkout even when Git exports a different worktree.
 VERIFY-02	verify	Report incomplete strict verification on any skipped check in the requested scope and keep the reasons.
 PLUGIN-01	install	Keep the calling Git repository and index out of installation.
 PLUGIN-02	install	Verify the pinned revision and tracked startup script before publishing a new plugin.
+CI-01	workflow	Pin every action to a commit and keep the workflow token read-only.
+CI-02	workflow	Run the documented strict gate in CI.

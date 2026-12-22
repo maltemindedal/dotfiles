@@ -1,6 +1,6 @@
 ---
 name: verify-dotfiles
-description: Verify the macOS/Windows dotfiles (zsh, Git config, install.sh, PowerShell profile). Runs the documented gate (tests/check.sh), shellcheck, install.sh's argument contract and, when pwsh exists, the PowerShell profile parse. Use before every commit or PR: this repo has no CI, so this is the only record of verification.
+description: Verify the macOS/Windows dotfiles (zsh, Git config, install.sh, PowerShell profile). Runs the documented gate (tests/check.sh), shellcheck, install.sh's argument contract and, when pwsh exists, the PowerShell profile parse. Use before every commit or PR, because CI repeats the strict run but is advisory and may be unavailable.
 ---
 
 # verify-dotfiles
@@ -35,7 +35,7 @@ Nothing long-lived starts. The suites clean their own temp dirs; `cleanup` only 
 
 ## Proof standard
 
-Paste the `RESULT:` line and each check's PASS/SKIP into the PR body (AGENTS.md: the PR body is the only record). A SKIP is unverified, not a pass.
+Paste the `RESULT:` line and each check's PASS/SKIP into the PR body. CI is advisory and may not have run, so record the local result there. A SKIP is unverified, not a pass.
 
 ## Feature map
 

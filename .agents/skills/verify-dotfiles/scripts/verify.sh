@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify the dotfiles the way a contributor does (there is no CI), and keep the evidence.
+# Verify the dotfiles the way a contributor and CI do, and keep the evidence.
 # Usage: [VERIFY_STRICT=0|1] verify.sh <doctor|gate|lint|install|pwsh|cleanup|all>
 set -uo pipefail
 

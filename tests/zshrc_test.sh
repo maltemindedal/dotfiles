@@ -72,6 +72,21 @@ check "keybindings: Emacs mode, history search, word motion, Home, End and Delet
 "^[[F" end-of-line
 "^[[3~" delete-char'
 
+# Run the documented secret example with a stub for the keychain command.
+H=$(new_home local-secret)
+sed -n '/^```sh$/,/^```$/p' "$REPO/docs/guides/machine-specific-overrides.md" |
+  sed -n '/^# ~\/.zshrc.local$/,/^```$/p' | sed '$d' > "$H/.zshrc.local"
+mkdir -p "$H/.local/bin"
+printf '%s\n' '#!/bin/sh' 'echo dummy-secret' > "$H/.local/bin/security"
+printf '%s\n' '#!/bin/sh' 'echo "$OPENAI_API_KEY $*"' > "$H/.local/bin/my-tool"
+chmod +x "$H/.local/bin/security" "$H/.local/bin/my-tool"
+check "secrets: the documented example passes the key to its command" \
+  test "$(zi "$H" 'my-tool "a b"')" = "dummy-secret a b"
+check "secrets: the documented example stays out of agent shells" \
+  test "$(env -i HOME="$H" PATH=/usr/bin:/bin zsh -c 'source ~/.zshrc; whence -w my-tool; env' | grep -c -e OPENAI_API_KEY -e 'my-tool: function')" = 0
+check "secrets: the documented example leaves no key in the shell that ran it" \
+  test -z "$(zi "$H" 'my-tool >/dev/null; env; set' | grep -e OPENAI_API_KEY -e dummy-secret)"
+
 # Exercise the documented local setup with and without Vite+.
 H=$(new_home vite)
 sed -n '/^if .*vite-plus\/env/,/^fi$/p' "$REPO/docs/guides/machine-specific-overrides.md" > "$H/.zshrc.local"

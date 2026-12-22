@@ -6,6 +6,15 @@
   },
   "includeCoAuthoredBy": false,
   "permissions": {
+    "deny": [
+      "Edit(~/Developer/dotfiles/agents/**)",
+      "Edit(~/Developer/dotfiles/claude/**)",
+      "Edit(~/Developer/dotfiles/git/**)",
+      "Edit(~/Developer/dotfiles/shell/**)",
+      "Edit(~/Developer/dotfiles/ssh/**)",
+      "Edit(~/Developer/dotfiles/.agents/**)",
+      "Edit(~/Developer/dotfiles/dotfiles)"
+    ],
     "defaultMode": "auto"
   },
   "model": "opus",
@@ -25,21 +34,14 @@
   "worktree": {
     "baseRef": "fresh"
   },
-  "extraKnownMarketplaces": {
-    "cursor-plugins": {
-      "source": {
-        "source": "github",
-        "repo": "cursor/plugins"
-      },
-      "autoUpdate": true
-    }
-  },
   "sandbox": {
     "enabled": false
   },
-  "feedbackDrafts": "off",
   "modelSettings": {
     "claude-opus-5-5": {
+      "effortLevel": "high"
+    },
+    "claude-opus-5-6": {
       "effortLevel": "high"
     }
   },

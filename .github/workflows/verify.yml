@@ -1,0 +1,49 @@
+# Runs the strict local gate on macOS. Advisory: see "Advisory CI" in
+# docs/architecture/overview.md. Checked by tests/workflow_test.sh.
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tests/lint.sh compares the branch with origin/main
+          persist-credentials: false
+
+      # The image has every other tool. Without Starship its suite would not
+      # compare the preset. A newer preset prints a note and does not fail.
+      - name: Install the missing tools
+        run: brew install shellcheck starship
+
+      # compinit refuses directories that the group can write to.
+      - name: Remove group write access from Homebrew's share directory
+        run: chmod go-w "$(brew --prefix)/share"
+
+      - name: Run the strict gate
+        run: VERIFY_STRICT=1 .agents/skills/verify-dotfiles/scripts/verify.sh all
+
+      # A timeout counts as a cancellation, so failure() would miss a hung suite.
+      # The gate lists suites in order. The first one missing is the one that hung.
+      - name: Print the evidence
+        if: ${{ !success() }}
+        run: |
+          for f in /tmp/dotfiles-verify/*/*.stdout /tmp/dotfiles-verify/*/*.stderr /tmp/dotfiles-verify/*/*.skip; do
+            [ -s "$f" ] || continue
+            printf '\n==> %s <==\n' "$f"
+            cat "$f"
+          done

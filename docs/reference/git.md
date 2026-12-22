@@ -16,8 +16,6 @@ Source of truth: [`git/.gitconfig`](../../git/.gitconfig), [`git/.gitconfig.wind
 | `init.defaultBranch` | `main` | Default branch for `git init` |
 | `push.autoSetupRemote` | `true` | First `git push` sets upstream automatically |
 | `fetch.prune` | `true` | Remove stale remote-tracking branches on fetch |
-| `hook "strip-cursor-trailer".event` | `commit-msg` | Run the command below as a `commit-msg` hook in every repo, alongside the repo's own hooks (Git 2.54 or later; older Git ignores it) |
-| `hook "strip-cursor-trailer".command` | `f() { tmp=$(mktemp "$1.XXXXXXXX") …` | Delete Cursor's `Co-authored-by: Cursor <cursoragent@cursor.com>` and `Made-with: Cursor` trailers from the commit message. Filter into a private, unique file beside the message. Replace the message only on success. `git commit --no-verify` skips it |
 | `credential "https://github.com".helper` | `` (reset) then `!gh auth git-credential` | Use GitHub CLI for credentials |
 | `credential "https://gist.github.com".helper` | `` (reset) then `!gh auth git-credential` | Same, for gists |
 | `include.path` | `~/.gitconfig.local` | Machine-specific overrides (see below) |
@@ -25,6 +23,8 @@ Source of truth: [`git/.gitconfig`](../../git/.gitconfig), [`git/.gitconfig.wind
 This file does not set `gpg.ssh.allowedSignersFile`, which is required for local signature verification, because the path is host-specific. On macOS `install.sh` sets it to `~/.ssh/allowed_signers` in `~/.gitconfig.local` when it is unset, and appends the line `<user.email> namespaces="git" <user.signingkey without key::>` to that file when the identical line is missing. It keeps the file's other lines.
 
 ## SSH client config (`ssh/config`, installed as `~/.ssh/config`)
+
+`IgnoreUnknown UseKeychain` comes first so that an ssh other than Apple's skips that option instead of failing. `Include ~/.ssh/config.local` then reads the optional [machine-specific file](../guides/machine-specific-overrides.md#ssh-sshconfiglocal). ssh uses the first value it finds, so that file overrides the defaults below.
 
 One `Host *` block applies to every host. `AddKeysToAgent yes` adds a key to the running ssh-agent on first use, `UseKeychain yes` stores and reads its passphrase in the macOS login keychain, and `IdentityFile ~/.ssh/id_ed25519_git` names the signing key, which also authenticates SSH connections. The repo holds only the public half, in `user.signingkey`.
 
