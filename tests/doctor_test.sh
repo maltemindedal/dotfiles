@@ -14,10 +14,10 @@ if ! command -v python3 >/dev/null; then
 fi
 export HOME="$TMP/home"
 root="$TMP/repo"
-mkdir -p "$root/tests" "$HOME/.codex" "$HOME/.cursor" "$HOME/.ssh"
+mkdir -p "$root/tests" "$HOME/.codex" "$HOME/.ssh"
 cp "$REPO/dotfiles" "$REPO/install.sh" "$root/"
 cp "$REPO/tests/snapshot_test.sh" "$root/tests/"
-cp -R "$REPO/lib" "$REPO/shell" "$REPO/git" "$REPO/ssh" "$REPO/agents" "$REPO/claude" "$REPO/codex" "$REPO/cursor" "$REPO/.agents" "$root/"
+cp -R "$REPO/lib" "$REPO/shell" "$REPO/git" "$REPO/ssh" "$REPO/agents" "$REPO/claude" "$REPO/codex" "$REPO/.agents" "$root/"
 git init -q -b test/doctor "$root"
 git -C "$root" config status.branch true
 git -C "$root" add shell/.zshrc tests/snapshot_test.sh
@@ -53,6 +53,7 @@ printf '%s namespaces="git" %s\n' "$(git config -f "$root/git/.gitconfig" user.e
   "$(git config -f "$root/git/.gitconfig" user.signingkey | sed 's/^key:://')" > "$HOME/.ssh/allowed_signers"
 cat > "$HOME/.codex/config.toml" <<'EOF'
 project_doc_max_bytes = 65536
+host = "private-value"
 [desktop]
 conversationDetailMode = "STEPS_COMMANDS"
 preventSleepWhileRunning = true
@@ -63,10 +64,6 @@ foo = true
 [projects.example]
 trust_level = "trusted"
 EOF
-sed 's/"vimMode": false/"vimMode": false, "local": true/
-1a\
-  "host": "private-value",
-' "$root/cursor/cli-config.json" > "$HOME/.cursor/cli-config.json"
 doctor="$HOME/.local/bin/dotfiles"
 for mode in test heavy; do
   if "$doctor" "$mode" -- touch "$TMP/ran" 2> "$TMP/usage"; then exit 1; fi
@@ -143,19 +140,19 @@ PYTEST
 
 # The installer refuses linked parents and linked signing files even if
 # the redirected files have exactly the expected contents.
-for name in .claude .cursor .ssh; do
+for name in .claude .codex .ssh; do
   mv "$HOME/$name" "$TMP/private-$name"
   ln -s "$TMP/private-$name" "$HOME/$name"
 done
 if "$doctor" doctor > "$TMP/parents" 2>&1 ||
    ! grep -q '^WARN ~/.claude/settings.json' "$TMP/parents" ||
-   ! grep -q '^WARN Cursor settings' "$TMP/parents" ||
+   ! grep -Eq '^WARN Codex (settings|unchecked)' "$TMP/parents" ||
    ! grep -q '^WARN Git SSH' "$TMP/parents" ||
    grep -q 'private-' "$TMP/parents"; then
   echo "FAIL DIAG-05: linked parents should warn without printing their destinations"
   exit 1
 fi
-for name in .claude .cursor .ssh; do
+for name in .claude .codex .ssh; do
   mv "$HOME/$name" "$TMP/link-$name"
   mv "$TMP/private-$name" "$HOME/$name"
 done
@@ -309,17 +306,16 @@ mv "$TMP/original" "$root/install.sh"
 if [ "$plugin_fails" -gt 0 ]; then exit 1; fi
 echo "ok   DIAG-06: both plugins match their pinned revision and scripts without running programs"
 
-mv "$HOME/.cursor/cli-config.json" "$TMP/live.json"
-ln -s "$root/cursor/cli-config.json" "$HOME/.cursor/cli-config.json"
+mv "$HOME/.codex/config.toml" "$TMP/live.toml"
+ln -s "$root/codex/config.toml" "$HOME/.codex/config.toml"
 if "$doctor" doctor > "$TMP/linked"; then exit 1; fi
-grep -q '^WARN Cursor settings must be a regular file' "$TMP/linked"
-mv "$HOME/.cursor/cli-config.json" "$TMP/linked.json"
-mv "$TMP/live.json" "$HOME/.cursor/cli-config.json"
+grep -Eq '^WARN Codex (settings must be a regular file|unchecked)' "$TMP/linked"
+rm "$HOME/.codex/config.toml"
+mv "$TMP/live.toml" "$HOME/.codex/config.toml"
 
 touch "$root/private-local-path"
 ln -sfn "$root/agents/AGENTS.md" "$HOME/.zshrc"
-printf 'project_doc_max_bytes = 1\n' > "$HOME/.codex/config.toml"
-printf '{"editor": {"vimMode": "private-value"}}\n' > "$HOME/.cursor/cli-config.json"
+printf 'project_doc_max_bytes = "private-value"\n' > "$HOME/.codex/config.toml"
 printf '\ntouch "%s"\n' "$TMP/probe" >> "$root/shell/.zshrc"
 : > "$HOME/.ssh/allowed_signers"
 state() { (cd "$HOME" && find . -type f -exec cksum {} + | sort && readlink .zshrc); }
@@ -327,7 +323,6 @@ state > "$TMP/before"
 if "$doctor" doctor > "$TMP/out" 2>&1; then echo "FAIL drift returned success"; exit 1; fi
 grep -q '^WARN ~/.zshrc' "$TMP/out"
 grep -Eq '^WARN Codex (tracked settings .*project_doc_max_bytes|unchecked)' "$TMP/out"
-grep -q '^WARN Cursor tracked settings .*editor.vimMode' "$TMP/out"
 grep -q '^WARN Git SSH' "$TMP/out"
 grep -q '^WARN Working tree' "$TMP/out"
 grep -q '^WARN Local changes to shell/.zshrc (snapshot skipped)' "$TMP/out"

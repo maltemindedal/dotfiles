@@ -183,15 +183,15 @@ listed "getting started: runs the same brew install as install.sh" \
 listed "architecture overview: maps every target install.sh links" \
   "$(printf '%s\n' "$LINKS" | while read -r src dst; do printf '→ ~/%s \n' "$dst"; done)" \
   "$(cat docs/architecture/overview.md)"
-MERGES=$(sed -n 's/^merge [a-z]* \([^ ]*\)  *"\$HOME\/\([^"]*\)" .*/\1 \2/p' install.sh)  # <source> <target under ~>
+MERGES=$(sed -n 's/^merge \([^ ]*\)  *"\$HOME\/\([^"]*\)"$/\1 \2/p' install.sh)  # <source> <target under ~>
 listed "getting started: copies every file install.sh merges" \
   "$(printf '%s\n' "$MERGES" | while read -r src dst; do printf 'cp -n "$PWD/%s" ~/%s\n' "$src" "$dst"; done)" \
   "$(cat docs/getting-started.md)"
 listed "architecture overview: maps every file install.sh merges" \
   "$(printf '%s\n' "$MERGES" | while read -r src dst; do printf 'merged into ~/%s \n' "$dst"; done)" \
   "$(cat docs/architecture/overview.md)"
-listed "architecture overview: lists every file in shell/, git/, ssh/, agents/, claude/, codex/, cursor/ and github/" \
-  "$(git ls-files shell git ssh agents claude codex cursor github | sed 's|.*/|  |; s/$/ /')" "$(cat docs/architecture/overview.md)"
+listed "architecture overview: lists every file in shell/, git/, ssh/, agents/, claude/, codex/ and github/" \
+  "$(git ls-files shell git ssh agents claude codex github | sed 's|.*/|  |; s/$/ /')" "$(cat docs/architecture/overview.md)"
 
 # Windows instructions must never overwrite an existing profile or Git include.
 windows=docs/guides/windows-setup.md

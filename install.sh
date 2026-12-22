@@ -52,7 +52,7 @@ backup() {
 
 fail() { echo "$*" >&2; exit 1; }
 
-# Only cooperating installers share this lock. Close both apps before installing.
+# Only cooperating installers share this lock. Close Codex before installing.
 case ${HOME:?} in /|*/|[!/]*) fail "Use an absolute home directory without a trailing slash." ;; esac
 LOCK="$HOME/.dotfiles-install.lock"
 (umask 077 && mkdir "$LOCK") || fail "Check for another installer before removing $LOCK."
@@ -201,43 +201,33 @@ copy_settings() (
   printf '%-45s <- %s (copied)\n' "$2" "$1"
 )
 
-# Collect existing files for a single preflight. Clean installs need no parser.
-merge() {
+# Collect an existing file for preflight. Clean installs need no parser.
+merge() { # merge <source> <target>
   if [ "$PHASE" = copy ]; then
-    [ -n "$4" ] || return 0
-    copy_settings "$2" "$3" "$4"
+    [ -n "$COPY" ] || return 0
+    copy_settings "$1" "$2" "$COPY"
     return
   fi
-  [ -f "$REPO/$2" ] || fail "Missing source $2"
-  parents "$3"
-  if [ -L "$3" ] || [ ! -e "$3" ]; then
-    if [ "$1" = json ] && [ -L "$3" ] && [ "$POLICY" != yes ]; then
-      fail "Review the Cursor link before replacing $3 with --apply-policy."
-    fi
-    previous=absent
+  [ -f "$REPO/$1" ] || fail "Missing source $1"
+  parents "$2"
+  if [ -L "$2" ] || [ ! -e "$2" ]; then
+    COPY=absent
     # Keep trailing newlines in the link text when comparing it after staging.
-    if [ -L "$3" ]; then
+    if [ -L "$2" ]; then
       NEEDS_MOVE=yes
-      previous=$(readlink "$3" && printf .)
+      COPY=$(readlink "$2" && printf .)
     fi
-    if [ "$1" = toml ]; then COPY_TOML=$previous; else COPY_JSON=$previous; fi
-  elif [ ! -f "$3" ]; then
-    fail "Expected a regular file at $3"
-  elif cmp -s "$REPO/$2" "$3"; then
-    printf '%-45s <- %s (up to date)\n' "$3" "$2"
-  elif [ "$1" = json ] && ! command -v jq >/dev/null; then
-    echo "jq not found; skipping the merge of $2 into $3." >&2
-    SKIPPED=yes
-  elif [ "$1" = toml ]; then
-    TOML=$2 TOML_TARGET=$3
+  elif [ ! -f "$2" ]; then
+    fail "Expected a regular file at $2"
+  elif cmp -s "$REPO/$1" "$2"; then
+    printf '%-45s <- %s (up to date)\n' "$2" "$1"
   else
-    JSON=$2 JSON_TARGET=$3
+    TOML=$1 TOML_TARGET=$2
   fi
 }
 
 settings() {
-merge toml codex/config.toml      "$HOME/.codex/config.toml" "$COPY_TOML"
-merge json cursor/cli-config.json "$HOME/.cursor/cli-config.json" "$COPY_JSON"
+merge codex/config.toml "$HOME/.codex/config.toml"
 }
 
 PLUGINS="$HOME/.zsh/plugins"
@@ -287,18 +277,15 @@ plugins() {
 PHASE=check
 NEEDS_MOVE=no
 plugins
-COPY_TOML='' COPY_JSON='' TOML='' JSON='' SKIPPED=''
+COPY='' TOML=''
 links
 settings
 if [ "$NEEDS_MOVE" = yes ]; then
   move_exclusive --check || fail "Backing up existing targets needs Python 3 with exclusive rename support."
 fi
-set --
-if [ -n "$TOML" ]; then set -- "$@" toml "$REPO/$TOML" "$TOML_TARGET"; fi
-if [ -n "$JSON" ]; then set -- "$@" json "$REPO/$JSON" "$JSON_TARGET"; fi
-if [ "$#" -gt 0 ]; then
+if [ -n "$TOML" ]; then
   command -v python3 >/dev/null || fail "Existing settings need Python 3."
-  python3 -B "$REPO/lib/settings.py" "$STAMP" "$POLICY" "$@"
+  python3 -B "$REPO/lib/settings.py" "$STAMP" "$REPO/$TOML" "$TOML_TARGET"
 fi
 PHASE=copy
 settings
@@ -352,5 +339,4 @@ if [ -n "$TOOLS" ]; then
 fi
 
 echo
-if [ -n "$SKIPPED" ]; then echo "Incomplete: Cursor settings skipped."; exit 0; fi
 echo "Done. Run 'exec zsh' to reload. Machine-specific settings go in ~/.zshrc.local and ~/.gitconfig.local."

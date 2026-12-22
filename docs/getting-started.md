@@ -1,6 +1,6 @@
 # Getting started (macOS)
 
-This tutorial sets up zsh, the Starship prompt, Git with SSH commit signing, and the Claude Code, Codex and Cursor CLI config on a fresh macOS machine. It takes about 10 to 15 minutes, most of it waiting for Homebrew.
+This tutorial sets up zsh, the Starship prompt, Git with SSH commit signing, and the Claude Code and Codex config on a fresh macOS machine. It takes about 10 to 15 minutes, most of it waiting for Homebrew.
 
 ## Prerequisites
 
@@ -8,7 +8,7 @@ This tutorial sets up zsh, the Starship prompt, Git with SSH commit signing, and
 - [Homebrew](https://brew.sh) installed at `/opt/homebrew` (Apple Silicon default). `shell/.zshrc` hard-codes this prefix for completions and nvm. `shell/.zprofile`, linked as `~/.zprofile`, runs Homebrew's `shellenv` command, so you can skip the commands the Homebrew installer prints under "Next steps".
 - `git` (ships with Xcode Command Line Tools).
 
-> Close Codex and Cursor and review both agent policies before running `./install.sh --tools` from the stable checkout. The manual steps below cover a fresh installation. `cp -n` leaves existing files unchanged.
+> Close Codex and review the Claude settings before running `./install.sh --tools` from the stable checkout. The manual steps below cover a fresh installation. `cp -n` leaves existing files unchanged.
 
 ## 1. Clone the repository
 
@@ -70,12 +70,11 @@ By default `ssh/config` makes every SSH connection use `~/.ssh/id_ed25519_git`, 
 
 `git pull` in the repo updates your live config through the symlinks. There is no sync step.
 
-The Codex and Cursor CLI configs are not linked, because the Codex app and the Cursor CLI write their own state and host paths into them. On a new Mac, copy them into place:
+The Codex config is not linked, because the Codex app writes its own state and host paths into it. On a new Mac, copy it into place:
 
 ```sh
-mkdir -p ~/.codex ~/.cursor
+mkdir -p ~/.codex
 cp -n "$PWD/codex/config.toml" ~/.codex/config.toml
-cp -n "$PWD/cursor/cli-config.json" ~/.cursor/cli-config.json
 ```
 
 `cp -n` leaves an existing file alone. `install.sh` merges the repo's settings into it and backs up the old file to `<name>.<timestamp>.bak` before writing any changes.
@@ -84,15 +83,15 @@ For Codex, the installer sets only `project_doc_max_bytes` to 65536. Manage desk
 
 ### Recovery and policy review
 
-Review `claude/settings.json` and `cursor/cli-config.json`. The defaults disable both sandboxes. A fresh install links Claude settings and copies the Cursor file. Future pulls immediately change linked Claude settings. Replacing an existing Claude settings file or a Cursor link, or applying missing or changed Cursor permissions, approval, web search, sandbox or network settings, needs explicit approval. The installer rechecks parent directories and Claude settings before linking. If local Claude settings appear after the initial check, installation stops unless you authorised replacement. Earlier changes can remain. Compare both files privately. Only then add `--apply-policy` to the install command. It authorises both policies and replaces tracked lists, including the empty Cursor deny list.
+Review `claude/settings.json`. It disables the sandbox. A fresh install links it, and future pulls change it immediately. Replacing an existing Claude settings file needs explicit approval. The installer rechecks parent directories and Claude settings before linking. If local Claude settings appear after the initial check, installation stops unless you authorised replacement. Earlier changes can remain. Compare both files privately. Only then add `--apply-policy` to the install command. It replaces the whole file, including any local deny list, and keeps the original as a backup.
 
-Changed regular files need Python 3.9 or later. For Codex use Python 3.11+ or install `tomli` for the selected interpreter. The installer updates a decimal root integer or inserts it above the file. It refuses unsupported syntax and checks the parsed result. Cursor needs `jq` for recursive merging. Unknown fields survive. Missing `jq` leaves the existing file alone and reports an incomplete install with exit 0. Malformed files or conflicting types stop installation.
+Changed Codex settings need Python 3.11+, or Python 3.9+ with `tomli` installed for the selected interpreter. The installer updates a decimal root integer or inserts it above the file. It refuses unsupported syntax and checks the parsed result. Unknown fields survive. A malformed file stops installation.
 
 Only one installer may run per home. Close apps and editors first. The lock cannot stop an app writing between the last check and replacement. If an interruption leaves `~/.dotfiles-install.lock`, confirm no installer is running and remove only the empty directory with `rmdir ~/.dotfiles-install.lock`.
 
 For a first copy, the installer stages the file privately in the destination directory and checks its contents before moving an existing link. It uses a hard link to publish the complete file without replacing a newly arrived target. If publication fails after moving a link, it tries to restore the link while the target is vacant. Check the target and any reported backup before retrying.
 
-The installer validates both planned edits before publishing either. For each changed regular file it writes and checks both versions in a private directory. It publishes the verified original as a numbered backup and replaces the live file in one rename. If the filesystem cannot create a hard link for the backup, the original stays in place. A later failure can leave earlier changes in place. Keep the output private. To recover, close writers, check for newer edits, move the current target aside to an unused name and restore the corresponding verified backup at its original path. Preserve links as links and keep every signer entry. Run `dotfiles doctor` to review drift before retrying.
+The installer validates the planned edit before publishing it. For a changed regular file it writes and checks both versions in a private directory. It publishes the verified original as a numbered backup and replaces the live file in one rename. If the filesystem cannot create a hard link for the backup, the original stays in place. A later failure can leave earlier changes in place. Keep the output private. To recover, close writers, check for newer edits, move the current target aside to an unused name and restore the corresponding verified backup at its original path. Preserve links as links and keep every signer entry. Run `dotfiles doctor` to review drift before retrying.
 
 ## 3. Install the zsh plugins
 
@@ -186,14 +185,6 @@ chmod 600 ~/.ssh/id_ed25519_git
 `ssh-add` asks for the passphrase once and stores it in the login keychain, from which `.zshrc` loads the key after each reboot. Until the key is there, `install.sh` prints a notice on stderr and commits fail to sign.
 
 Put other machine-specific settings in `~/.gitconfig.local`, `~/.zshrc.local` and `~/.ssh/config.local`. See [Machine-specific overrides](guides/machine-specific-overrides.md).
-
-## 7. Turn off attribution in the Grok Build app
-
-Cursor became Grok Build on 30 November 2026, and the Cursor app became the Grok Build desktop app. The app keeps its attribution setting in its own storage, not in a file this repo can install. Open **Grok Build Settings**, then **Source Control**, and turn off **Attribution**. Cursor versions before the rename have **Commit Attribution** and **PR Attribution** under **Git & Pull Requests**.
-
-`cursor/cli-config.json` turns attribution off only for the legacy Cursor CLI. The `grok` terminal app reads `~/.grok/config.toml`, which has no attribution key, and cloud agents have no setting for it. Some agent paths also add the commit trailer with the settings off. The `commit-msg` hook in `git/.gitconfig` deletes Cursor's trailer from every commit made on this machine. It cannot reach commits that cloud agents make on remote machines, commits made with `--no-verify`, a trailer in a form the hook does not know, or the `Made with Cursor` footer in a PR body.
-
-The repo does not track the app's other settings, `~/.grok/config.toml`, `~/.cursor/mcp.json` or `~/.agents/skills`.
 
 ## Next steps
 
