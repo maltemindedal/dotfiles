@@ -10,7 +10,7 @@ Use the [security policy](SECURITY.md) for execution isolation. A temporary home
 
 ## Commands
 
-There is no CI. Run the local gate before every commit and PR.
+Run the local gate before every commit and PR. CI runs the complete command below on each PR and each push to `main`. It is advisory, not a required check, because it can be unavailable and must not block a merge. The strict local gate stands in then, so keep it complete and keep CI on the same command.
 
 - For a quick gate, run `sh tests/check.sh`. It runs `zsh -n` on `shell/.zshrc` and `shell/.zprofile`, parses both gitconfigs, then runs every `tests/*_test.sh` suite and `tests/lint.sh`. A failure exits 1. Read the `skip` lines even on success.
 - For complete verification, run `VERIFY_STRICT=1 .agents/skills/verify-dotfiles/scripts/verify.sh all`. This adds ShellCheck, installer argument checks and the PowerShell parse. Skips alone give `INCOMPLETE` and exit 1 in strict mode or `PASS with SKIP` and exit 0 by default. A failed check always gives `FAIL` and exits 1. Report failures and skips separately.
@@ -29,7 +29,7 @@ On macOS a sandbox can make Git print a `DARWIN_USER_TEMP_DIR` warning on stderr
 ## Conventions
 
 - **Commits:** subject `<area>: <imperative, lowercase, no final period>`, with the area from `AREAS` in `tests/lint.sh`. The body says why. A bug fix adds a regression test under `tests/`, and its body opens with `Bug fix.` (or `Bug fix (docs).`, `Bug fix (data loss).`) and ends with `The new regression tests fail without this change.` One logical change per commit, each passing the gate. Never commit on `main`.
-- **PRs:** title in commit-subject form. Nobody reviews and nothing runs in CI, so list each check you ran and its result in the PR body.
+- **PRs:** title in commit-subject form. Nobody reviews and CI is only advisory, so list each check you ran and its result in the PR body.
 - **A behaviour change ships in one commit with its test and its docs.** These change together:
   - `shell/.zshrc`: a case in `tests/zshrc_test.sh`, the keybinding table in `docs/reference/zsh.md`, and `docs/architecture/overview.md` when the rationale or startup cost changes.
   - `shell/.zprofile`: a case in `tests/zprofile_test.sh` and the login shell section of `docs/reference/zsh.md`.
@@ -41,6 +41,7 @@ On macOS a sandbox can make Git print a `DARWIN_USER_TEMP_DIR` warning on stderr
   - The `brew install` list: the identical string in `tests/install_test.sh` and `docs/getting-started.md`, plus the optional-tool lists in `README.md` and `docs/reference/zsh.md`.
   - The `strip-cursor-trailer` hook in `git/.gitconfig`: `tests/gitconfig_test.sh` and its rows in `docs/reference/git.md`.
   - `claude/cloud-setup.sh`: `tests/claude_cloud_setup_test.sh`.
+  - `.github/workflows/verify.yml` or the strict command above: each other and `tests/workflow_test.sh`.
   - A change to `github/sync.py` needs both sync test suites and both GitHub guides. Use the fixture CLI for development. Remote writes need separate owner approval.
   - `github/labels.tsv` or `github/sync-labels.sh`: `tests/sync_labels_test.sh` and `docs/guides/github-labels.md` (the test checks its label table against `labels.tsv`).
   - `github/ruleset.json`, `github/repo-settings.json` or `github/sync-settings.sh`: `tests/sync_settings_test.sh`, `docs/guides/github-settings.md` (the test checks it names every rule and setting) and the ruleset design decision in `docs/architecture/overview.md`.

@@ -28,3 +28,5 @@ VERIFY-01	verify	Run verification in the intended checkout even when Git exports
 VERIFY-02	verify	Report incomplete strict verification on any skipped check in the requested scope and keep the reasons.
 PLUGIN-01	install	Keep the calling Git repository and index out of installation.
 PLUGIN-02	install	Verify the pinned revision and tracked startup script before publishing a new plugin.
+CI-01	workflow	Pin every action to a commit and keep the workflow token read-only.
+CI-02	workflow	Run the documented strict gate in CI.

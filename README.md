@@ -82,7 +82,7 @@ The complete list of aliases, keybindings and options is in the [zsh reference](
 ├── .agents/skills/     resolve-issue links to ~/.agents/skills/resolve-issue and ~/.claude/skills/resolve-issue
 ├── lib/settings.py     Settings validation and safe replacement
 ├── install.sh          macOS installer (symlinks, plugins, optional tools)
-├── .github/            Issue forms and pull request template
+├── .github/            Issue forms, pull request template and CI workflow
 ├── agents/             Shared instructions for Claude Code and Codex
 ├── claude/             Claude Code settings and cloud setup script
 ├── codex/              Codex settings, merged into ~/.codex/config.toml

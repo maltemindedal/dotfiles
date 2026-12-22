@@ -11,6 +11,6 @@ Run the focused suite with `sh tests/<name>_test.sh`. The `gate` step includes a
 | Diagnostics | `doctor` | Healthy and changed fixtures, isolation from a calling Git hook, read-only behaviour and redaction of setting values and local changes |
 | Agent setup and GitHub | `claude_cloud_setup`, `sync_labels`, `sync_settings` | Cloud setup in temporary homes and GitHub changes through a stub CLI |
 | Prompt and references | `starship`, `docs` | Preset integrity and config tables. Prompt appearance and prose require separate review. |
-| Verification | `check`, `verify` | Concurrent runs, separate evidence, failed commands and skipped cases |
+| Verification | `check`, `verify`, `workflow` | Concurrent runs, separate evidence, failed commands, skipped cases and the CI command, action pins and token permissions |
 
 The separate `install` step checks argument handling. The `pwsh` step parses the Windows profile without running it. Missing optional tools appear as skips.
