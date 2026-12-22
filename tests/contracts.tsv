@@ -9,7 +9,6 @@ CFG-02	install	Reject ambiguous settings before modifying the home.
 AUTH-01	install	Require explicit approval before replacing existing policy.
 AUTH-02	install	Recheck link parents and Claude policy approval before replacing a target.
 GIT-01	signing	Sign with the selected identity and verify with the configured signers.
-GIT-02	gitconfig	Preserve neighbouring files and the original commit message on filter failure.
 GIT-03	install	Preserve active Git signers file overrides and stop on config read errors.
 GIT-04	install	Stop on signer read errors and recheck signing paths before writing.
 SHELL-01	snapshot	Keep snapshots quiet and skip interactive tools, plugins and completions.
