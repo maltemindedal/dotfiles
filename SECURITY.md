@@ -21,7 +21,7 @@ In scope:
 Out of scope:
 
 - Vulnerabilities in the third-party tools the configuration loads (Homebrew, Starship, fzf, zsh plugins and so on). Report those to their maintainers.
-- Problems caused by the contents of your own `~/.zshrc.local` or `~/.gitconfig.local`.
+- Problems caused by the contents of your own `~/.zshrc.local`, `~/.gitconfig.local` or `~/.ssh/config.local`.
 
 ## Working with agents
 

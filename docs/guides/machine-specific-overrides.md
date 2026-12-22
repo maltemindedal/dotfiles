@@ -2,7 +2,7 @@
 
 Use local override files to add settings for one machine, such as absolute paths and work-specific aliases, without modifying tracked files.
 
-Both config files in this repository load an optional local file that is not tracked in git.
+The zsh, Git and SSH config files in this repository each load an optional local file that is not tracked in git.
 
 ## zsh: `~/.zshrc.local`
 
@@ -77,3 +77,18 @@ To use a different identity for a work machine:
     email = you@work.example
     signingkey = key::ssh-ed25519 AAAA...
 ```
+
+## SSH: `~/.ssh/config.local`
+
+`ssh/config` includes `~/.ssh/config.local` before its `Host *` defaults. `install.sh` does not create the file. ssh uses the first value it finds, so a setting here overrides the default.
+
+```
+Host work.example
+	User you
+	IdentityAgent none
+	IdentityFile ~/.ssh/id_work
+```
+
+`IdentityFile` adds to a list instead, so `~/.ssh/id_ed25519_git` stays on it. ssh offers a listed key that the agent holds before one that is only on disk, and the agent normally holds the default key. `IdentityAgent none` skips the agent for this host, so ssh tries the local key first. `IdentitiesOnly` does not change that order. An `IgnoreUnknown` line here has no effect, because `ssh/config` sets that option first.
+
+ssh refuses to run if group or others can write the file, so run `chmod 600 ~/.ssh/config.local` after creating it. Check the result with `ssh -G work.example`, which prints the options without connecting.

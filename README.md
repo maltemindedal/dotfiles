@@ -59,7 +59,7 @@ The complete list of aliases, keybindings and options is in the [zsh reference](
 | [Documentation index](docs/README.md) | Annotated table of contents |
 | [Getting started](docs/getting-started.md) | Step-by-step macOS setup |
 | [Windows setup](docs/guides/windows-setup.md) | PowerShell profile and Git on Windows |
-| [Machine-specific overrides](docs/guides/machine-specific-overrides.md) | Using `~/.zshrc.local` and `~/.gitconfig.local` |
+| [Machine-specific overrides](docs/guides/machine-specific-overrides.md) | Using `~/.zshrc.local`, `~/.gitconfig.local` and `~/.ssh/config.local` |
 | [GitHub labels](docs/guides/github-labels.md) | Keeping the same issue labels in every repo |
 | [GitHub settings](docs/guides/github-settings.md) | Keeping the same branch protection and repo settings in every repo |
 | [zsh reference](docs/reference/zsh.md) | Aliases, keybindings, options, optional tools |

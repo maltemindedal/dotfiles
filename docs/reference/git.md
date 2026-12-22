@@ -26,6 +26,8 @@ This file does not set `gpg.ssh.allowedSignersFile`, which is required for local
 
 ## SSH client config (`ssh/config`, installed as `~/.ssh/config`)
 
+`IgnoreUnknown UseKeychain` comes first so that an ssh other than Apple's skips that option instead of failing. `Include ~/.ssh/config.local` then reads the optional [machine-specific file](../guides/machine-specific-overrides.md#ssh-sshconfiglocal). ssh uses the first value it finds, so that file overrides the defaults below.
+
 One `Host *` block applies to every host. `AddKeysToAgent yes` adds a key to the running ssh-agent on first use, `UseKeychain yes` stores and reads its passphrase in the macOS login keychain, and `IdentityFile ~/.ssh/id_ed25519_git` names the signing key, which also authenticates SSH connections. The repo holds only the public half, in `user.signingkey`.
 
 ## `.gitconfig.windows` (copied to `~/.gitconfig.local` on Windows)

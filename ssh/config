@@ -1,3 +1,8 @@
+# Only Apple's ssh knows UseKeychain. Others skip it if this line comes first.
+IgnoreUnknown UseKeychain
+# ssh keeps the first value it finds, so the local file must precede the defaults.
+Include ~/.ssh/config.local
+
 Host *
 	AddKeysToAgent yes
 	UseKeychain yes

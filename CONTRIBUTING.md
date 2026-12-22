@@ -27,7 +27,7 @@ Only the owner activates reviewed changes from a clean stable checkout. Preserve
 
 ## Conventions
 
-- Anything machine-specific (secrets, absolute paths, host-specific keys) goes in `~/.zshrc.local` / `~/.gitconfig.local`, never in tracked files. See [Machine-specific overrides](docs/guides/machine-specific-overrides.md).
+- Anything machine-specific (absolute paths, host-specific keys) goes in `~/.zshrc.local` / `~/.gitconfig.local` / `~/.ssh/config.local`, never in tracked files. Keep secrets in the keychain. See [Machine-specific overrides](docs/guides/machine-specific-overrides.md).
 - Guard optional tools in `.zshrc` with `command -v …` or a file-existence check so the shell works without them.
 - Commit subjects are `<area>: <imperative, lowercase, no final period>`; `tests/lint.sh` lists the areas and fails on any other subject. Include a body explaining *why* when it isn't obvious. A body that opens with `Bug fix.` needs a regression test under `tests/` in the same commit. See `git log` for examples.
 - `.gitconfig` enables SSH signing for commits.

@@ -62,7 +62,7 @@ The installer checks each new link. If linking fails after a backup, it tries to
 )
 ```
 
-`ssh/config` makes every SSH connection use `~/.ssh/id_ed25519_git`, add it to the agent on first use and keep its passphrase in the login keychain. ssh refuses a config that group or others can write, hence the `chmod`.
+By default `ssh/config` makes every SSH connection use `~/.ssh/id_ed25519_git`, add it to the agent on first use and keep its passphrase in the login keychain. ssh refuses a config that group or others can write, hence the `chmod`.
 
 `claude/settings.json` holds Claude Code's permissions and sandbox settings, and turns off all commit and PR attribution, the session link included. Claude Code writes changes you make in `/config` through the link, so they show up in `git status`. The repo does not track `~/.claude/settings.local.json`.
 
@@ -185,7 +185,7 @@ chmod 600 ~/.ssh/id_ed25519_git
 
 `ssh-add` asks for the passphrase once and stores it in the login keychain, from which `.zshrc` loads the key after each reboot. Until the key is there, `install.sh` prints a notice on stderr and commits fail to sign.
 
-Put other machine-specific settings in `~/.gitconfig.local` and `~/.zshrc.local`. See [Machine-specific overrides](guides/machine-specific-overrides.md).
+Put other machine-specific settings in `~/.gitconfig.local`, `~/.zshrc.local` and `~/.ssh/config.local`. See [Machine-specific overrides](guides/machine-specific-overrides.md).
 
 ## 7. Turn off attribution in the Grok Build app
 
