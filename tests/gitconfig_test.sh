@@ -42,6 +42,16 @@ else
   fail "GIT-02: filters a message without overwriting its neighbour"
 fi
 
+# macOS sed rejects a byte that is not valid UTF-8 unless it runs in the C locale.
+# This suite starts without a locale, so set the one a terminal has.
+printf 'caf\351\n' > "$TMP/latin1"
+printf 'caf\351\nMade-with: Cursor\n' > "$file"
+if (LC_ALL=en_US.UTF-8; export LC_ALL; filter_message "$file") && cmp -s "$file" "$TMP/latin1"; then
+  pass "hook: strips the trailer and keeps a byte that is not UTF-8"
+else
+  fail "hook: strips the trailer and keeps a byte that is not UTF-8"
+fi
+
 # Fail after producing some output. No incomplete message may be published.
 printf '%s\n' '#!/bin/sh' 'echo partial' 'exit 1' > "$TMP/bin/sed"
 chmod +x "$TMP/bin/sed"

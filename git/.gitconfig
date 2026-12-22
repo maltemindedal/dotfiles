@@ -29,10 +29,11 @@
 # Cursor's agents append these trailers even when their attribution settings are off.
 # A hook set in config (Git 2.54+) runs alongside each repo's own commit-msg hook.
 # Git appends the message file to the command, so the function receives it as $1.
+# LC_ALL=C lets sed read a message that is not valid UTF-8.
 [hook "strip-cursor-trailer"]
     event = commit-msg
     command = "f() { tmp=$(mktemp \"$1.XXXXXXXX\") || return 1; trap 'rm -f \"$tmp\"' EXIT; \
-        sed -e '/^[Cc]o-[Aa]uthored-[Bb]y:.*cursoragent@cursor[.]com/d' -e '/^[Mm]ade-[Ww]ith: Cursor$/d' \"$1\" > \"$tmp\" && \
+        LC_ALL=C sed -e '/^[Cc]o-[Aa]uthored-[Bb]y:.*cursoragent@cursor[.]com/d' -e '/^[Mm]ade-[Ww]ith: Cursor$/d' \"$1\" > \"$tmp\" && \
         mv \"$tmp\" \"$1\" && trap - EXIT; }; f"
 
 [credential "https://github.com"]
