@@ -66,5 +66,17 @@ else
   fail "effort: claude-opus-5-6, the current opus alias, runs at high"
 fi
 
+# --- No leftovers ---
+if jq -e '(.extraKnownMarketplaces // {}) == {} or (.enabledPlugins // {}) != {}' "$SETTINGS" >/dev/null; then
+  pass "plugins: registers no marketplace while no plugin is enabled"
+else
+  fail "plugins: registers no marketplace while no plugin is enabled"
+fi
+if jq -e 'has("feedbackDrafts") | not' "$SETTINGS" >/dev/null; then
+  pass "settings: leaves out feedbackDrafts, which Claude Code removed"
+else
+  fail "settings: leaves out feedbackDrafts, which Claude Code removed"
+fi
+
 echo
 if [ "$fails" -eq 0 ]; then echo "all claude settings tests passed"; else echo "$fails claude settings test(s) failed"; exit 1; fi
