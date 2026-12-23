@@ -31,7 +31,8 @@ new_home() {
   fresh_home "$1" && cp "$TMP/basic/.zcompdump" "$TMP/$1/" && cp "$TMP/basic/.zcompdump.zwc" "$TMP/$1/"
 }
 # zi <home> <command>: run <command> in an interactive zsh.
-zi() { env -i HOME="$1" PATH=/usr/bin:/bin TERM=dumb zsh -i -c "$2"; }
+# Let the repo initialise completions before any dump exists, even on Ubuntu.
+zi() { env -i HOME="$1" PATH=/usr/bin:/bin TERM=dumb skip_global_compinit=1 zsh -i -c "$2"; }
 
 # --- Startup, aliases, PATH ---
 H=$(fresh_home basic)
@@ -100,7 +101,6 @@ check "Vite+: no nvm initialisation even with a default installed" \
 
 # --- Completion dump ---
 H=$(fresh_home completion)
-echo 'skip_global_compinit=1' > "$H/.zshenv"   # Debian/Ubuntu: skip /etc/zsh/zshrc's compinit, as on macOS
 zi "$H" true
 check "completion: first start writes ~/.zcompdump" test -s "$H/.zcompdump"
 check "completion: and compiles it to ~/.zcompdump.zwc" test -s "$H/.zcompdump.zwc"
@@ -143,7 +143,11 @@ sed "s|/usr/bin/ssh-add|$H/ssh-add|g" "$REPO/shell/.zshrc" > "$H/test.zsh"
 printf '[include]\n path = ~/.gitconfig.local\n' > "$H/.gitconfig"
 printf '[user]\n signingkey = key::ssh-ed25519 expected local\n' > "$H/.gitconfig.local"
 echo 'ssh-ed25519 other expected' > "$H/keys"
-source_fixture() { env -i HOME="$H" PATH=/usr/bin:/bin zsh -fc 'source ~/test.zsh'; }
+# Keep Git discovery away from the calling worktree and its host-specific paths.
+source_fixture() (
+  cd "$H" || exit 1
+  env -i HOME="$H" PATH=/usr/bin:/bin zsh -fc 'source ~/test.zsh'
+)
 check "signing: source with unrelated key" source_fixture
 check "signing: loads keychain for missing identity" grep -qx -- '--apple-load-keychain -q' "$H/load"
 echo 'ssh-ed25519 expected other-comment' >> "$H/keys"

@@ -59,7 +59,24 @@ check "local: its key is listed before the default key" test "$(option work.test
 check "local: its Host block does not reach other hosts" test "$(option example.test addkeystoagent)" = true
 check "local: the defaults still follow an open Host block" test "$(option example.test identityfile)" = '~/.ssh/id_ed25519_git'
 chmod 620 "$TMP/config.local"
-check "local: ssh refuses a file that group can write" rejects "$CONFIG"
+# Some clients allow group writes for a private group. Compare with a bare
+# Include of the same file so the repo config cannot weaken the client policy.
+printf 'Include %s\n' "$TMP/config.local" > "$TMP/control"
+refuses_permissions() {
+  if LC_ALL=C ssh -G -F "$CONFIG" work.test </dev/null >/dev/null 2>"$TMP/err"; then
+    return 1
+  fi
+  grep -Fq "Bad owner or permissions on $TMP/config.local" "$TMP/err"
+}
+if accepts "$TMP/control"; then
+  check "local: a permitted group-writable override still takes effect" test "$(option work.test identityagent)" = none
+else
+  check "local: preserves ssh's group-write rejection" refuses_permissions
+fi
+chmod 602 "$TMP/config.local"
+check "local: ssh refuses a world-writable include" refuses_permissions
+chmod 600 "$TMP/config.local"
+check "local: restoring private permissions restores the override" test "$(option work.test identityagent)" = none
 rm "$TMP/config.local"
 
 # --- UseKeychain exists only in Apple's ssh ---
