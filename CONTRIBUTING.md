@@ -32,3 +32,28 @@ Only the owner activates reviewed changes from a clean stable checkout. Preserve
 - Commit subjects are `<area>: <imperative, lowercase, no final period>`; `tests/lint.sh` lists the areas and fails on any other subject. Include a body explaining *why* when it isn't obvious. A body that opens with `Bug fix.` needs a regression test under `tests/` in the same commit. See `git log` for examples.
 - `.gitconfig` enables SSH signing for commits.
 - Record a non-obvious design choice in the Design decisions section of [`docs/architecture/overview.md`](docs/architecture/overview.md).
+
+## Paired changes
+
+Coordinate edits to shared files. Update these together.
+
+- `shell/.zshrc`: a case in `tests/zshrc_test.sh`, the keybinding table in `docs/reference/zsh.md`, and `docs/architecture/overview.md` when the rationale or startup cost changes.
+- `shell/.zprofile`: a case in `tests/zprofile_test.sh` and the login shell section of `docs/reference/zsh.md`.
+- `install.sh`: `tests/install_test.sh`, `docs/getting-started.md` and the installation text in `README.md`.
+- Keep `links()` declarative. Use one `link source "$HOME/target"` per line with simple relative paths. If the syntax changes, update `dotfiles`, `tests/doctor_test.sh` and `tests/docs_test.sh` together.
+- Keep `plugins()` declarative too, with one `plugin name revision` per line and a full commit ID. If the syntax or the rules in `plugin_matches` change, update `dotfiles`, `tests/doctor_test.sh` and step 3 of `docs/getting-started.md` together.
+- A link target in `install.sh`: `links_ok` and the link and backup counts in `tests/install_test.sh`, step 2 of `docs/getting-started.md`, the layouts in `docs/architecture/overview.md` and `README.md`, and `docs/guides/windows-setup.md` for files Windows also uses.
+- A merged file in `install.sh` (`merge`): the merge cases in `tests/install_test.sh`, the `cp -n` line in step 2 of `docs/getting-started.md`, the `merged into` line in `docs/architecture/overview.md` and the `README.md` layout. Track only keys the user sets, not keys the app writes itself.
+- The `brew install` list: the identical string in `tests/install_test.sh` and `docs/getting-started.md`, plus the optional-tool lists in `README.md` and `docs/reference/zsh.md`.
+- `claude/cloud-setup.sh`: `tests/claude_cloud_setup_test.sh`.
+- `.github/workflows/verify.yml` or the strict verifier command: each other and `tests/workflow_test.sh`.
+- A change to `github/sync.py` needs both sync test suites and both GitHub guides. Use the fixture CLI for development. Remote writes need separate owner approval.
+- `github/labels.tsv` or `github/sync-labels.sh`: `tests/sync_labels_test.sh` and `docs/guides/github-labels.md` (the test checks its label table against `labels.tsv`).
+- `github/ruleset.json`, `github/repo-settings.json` or `github/sync-settings.sh`: `tests/sync_settings_test.sh`, `docs/guides/github-settings.md` (the test checks it names every rule and setting) and the ruleset design decision in `docs/architecture/overview.md`.
+- `agents/AGENTS.md`: the matching heredoc in `claude/cloud-setup.sh` (the test compares them byte for byte).
+- The `attribution` or `includeCoAuthoredBy` values in `claude/settings.json`: the jq filter in `disable_attribution` in `claude/cloud-setup.sh`.
+- The check list in `CONTRIBUTING.md`: `.github/pull_request_template.md`.
+- A new doc: its Diátaxis section in `docs/README.md` and the Documentation table in `README.md`.
+- The table layout of `docs/reference/*.md`, steps 2 and 4 of `docs/getting-started.md` or the layout in `docs/architecture/overview.md`: the parsing in `tests/docs_test.sh`, which checks those tables against the config.
+- **Vendored files stay verbatim.** `shell/starship.toml` is Starship's plain-text-symbols preset (pinned at `tests/fixtures/starship-plain-text-symbols.toml`), then a marker line and the `claude_cost` and `claude_model` symbols. `tests/starship_test.sh` fails on any other change. To refresh it, update the fixture with `starship preset plain-text-symbols`, then the file. Verify the source revision and refresh `LICENSE.starship` and the README reference together. `CODE_OF_CONDUCT.md` is Contributor Covenant 3.0 with only the reporting contact filled in.
+- Keep the installer, `lib/settings.py`, `dotfiles` and their tests aligned. The installer owns only the root limit in `codex/config.toml`. Review policy changes before `--apply-policy`.

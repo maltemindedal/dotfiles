@@ -5,12 +5,12 @@ description: Verify the macOS/Windows dotfiles (zsh, Git config, install.sh, Pow
 
 # verify-dotfiles
 
-Surface: shell config a user installs with `./install.sh` and then lives in. There is no app to launch; the "drive" is the test suites (they install into a temp `$HOME` with stub `git`/`brew` and start zsh under `env -i`) plus the checks AGENTS.md lists for files the gate misses.
+Surface: shell config a user installs with `./install.sh` and then lives in. There is no app to launch; the "drive" is the test suites (they install into a temp `$HOME` with stub `git`/`brew` and start zsh under `env -i`) plus the extra checks below.
 
 ## Local checks
 
 - For a quick gate, run `sh tests/check.sh`. Inspect failures and any `skip` lines.
-- For complete coverage, put `shellcheck` and `pwsh` on PATH and run `VERIFY_STRICT=1 .agents/skills/verify-dotfiles/scripts/verify.sh all`. If you use the Docker commands in AGENTS.md instead, record their results separately. The native run still shows the skips.
+- For complete coverage, put `shellcheck` and `pwsh` on PATH and run `VERIFY_STRICT=1 .agents/skills/verify-dotfiles/scripts/verify.sh all`. If you use the Docker commands below instead, record their results separately. The native run still shows the skips.
 
 On macOS a sandbox can cause Git to print a `DARWIN_USER_TEMP_DIR` warning on stderr and fail installer assertions. A blocked private agent socket skips signing. Keep stderr and the assertions intact. Rerun the same revision in an approved local environment with temporary directory access and a private test socket. Follow SECURITY.md for isolation.
 
@@ -24,7 +24,7 @@ A failed check always takes precedence with `RESULT: FAIL (...)` and exit 1. Rep
 
 - `doctor` (read-only): `sh`, `zsh`, `git` present (needed); shellcheck optional.
 - `gate`: `sh tests/check.sh` (zsh -n on `.zshrc` and `.zprofile`, both gitconfigs, every `tests/*_test.sh` suite, `tests/lint.sh`). Needs exit 0, `all checks passed`, no `FAIL` line. The summary repeats notes and skipped cases from `gate.stdout`. Notes are informational. Takes 10 s to 2 min.
-- `lint`: `shellcheck -S warning install.sh tests/*.sh` and this helper. SKIP without shellcheck (`apt-get install shellcheck` or `brew install shellcheck`; AGENTS.md has a Docker form).
+- `lint`: `shellcheck -S warning install.sh tests/*.sh` and this helper. SKIP without shellcheck (`apt-get install shellcheck` or `brew install shellcheck`; Docker alternative below).
 - `install`: `install.sh --help` exits 0 with usage, an unknown flag exits 2 with usage on stderr. It never runs a real install: that would link into your `$HOME`.
 - `pwsh`: parses `shell/Microsoft.PowerShell_profile.ps1`, requires exit 0 and a parse error count of 0. SKIP without `pwsh`.
 - `all`: doctor, then the rest. Doctor failing stops the run.
@@ -40,3 +40,11 @@ Paste the `RESULT:` line and each check's PASS/SKIP into the PR body. CI is advi
 ## Feature map
 
 See `features/README.md`.
+
+## Missing native tools
+
+- To start the real shell with the real tools: `ZDOTDIR="$PWD/shell" TERM=dumb zsh -i -c exit; echo "exit $?"; rm -f shell/.zcompdump`. Expect exit 0. Two `can't change option: zle` lines and Starship's `TERM=dumb` error are normal.
+- No zsh on a Linux container: `apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -o Dpkg::Options::=--force-confold install -y zsh`.
+- If native tools are missing, run these checks with Docker and record the results separately.
+  - Run ShellCheck with `docker run --rm -v "$PWD:/mnt:ro" -w /mnt koalaman/shellcheck:stable -S warning install.sh tests/*.sh .agents/skills/verify-dotfiles/scripts/verify.sh`
+  - Parse `shell/Microsoft.PowerShell_profile.ps1` and expect `0`: `docker run --rm --platform linux/amd64 -v "$PWD:/repo:ro" mcr.microsoft.com/powershell:latest pwsh -NoProfile -Command '$t=$null;$e=$null;[void][System.Management.Automation.Language.Parser]::ParseFile("/repo/shell/Microsoft.PowerShell_profile.ps1",[ref]$t,[ref]$e);$e.Count'`
