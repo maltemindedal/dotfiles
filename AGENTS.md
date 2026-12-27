@@ -2,7 +2,8 @@
 
 The linked checkout is live. Branch changes there affect the next shell and
 Git command. Work in a separate, unlinked clone or worktree. Writes through
-`~/.zshrc`, `git config --global` and Claude settings can change tracked files.
+`~/.zshrc` and `git config --global` can change tracked files.
+Keep Claude Code and Codex settings local to each machine.
 
 - Only the owner activates a reviewed change. Never run `./install.sh` without
   approval. From a worktree it can leave dangling home links. Exercise it with
