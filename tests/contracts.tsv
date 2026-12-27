@@ -1,13 +1,13 @@
-HOME-01	settings	Verify staged settings before publication and preserve earlier backups across retries.
-HOME-02	install	Verify first copies before replacing links and refuse concurrent targets.
+HOME-01	install	Back up only managed targets and preserve existing backups.
+HOME-02	install	Never create agent settings files or links on a fresh install.
 HOME-03	install	Verify new links and recover the last backup only when the target is vacant.
 HOME-04	install	Never overwrite a late backup collision or move the original inside a new directory.
 HOME-05	docs	Keep the manual symlink instructions free of forced replacements.
 HOME-06	install	Restore a real installer backup, detect drift and verify reinstallation with doctor.
-CFG-01	install	Change only the owned root integer and preserve unrelated TOML text.
-CFG-02	install	Reject ambiguous settings before modifying the home.
-AUTH-01	install	Require explicit approval before replacing existing policy.
-AUTH-02	install	Recheck link parents and Claude policy approval before replacing a target.
+CFG-01	install	Preserve machine-specific Codex settings across installs and accept them in doctor.
+CFG-02	install	Ignore malformed local settings and dangling settings links.
+AUTH-01	install	Reject the retired policy switch and preserve local Claude permissions.
+AUTH-02	install	Recheck link parents and leave newly created Claude settings alone.
 GIT-01	signing	Sign with the selected identity and verify with the configured signers.
 GIT-03	install	Preserve active Git signers file overrides and stop on config read errors.
 GIT-04	install	Stop on signer read errors and recheck signing paths before writing.

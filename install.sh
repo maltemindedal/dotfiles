@@ -1,5 +1,5 @@
 #!/bin/sh
-# Symlink the macOS dotfiles, agent and SSH config into $HOME, set up SSH commit
+# Symlink the macOS dotfiles, agent instructions and SSH config into $HOME, set up SSH commit
 # signing and install the zsh plugins.
 # Idempotent: safe to re-run after `git pull`. A real file or directory already at a
 # link's location is moved aside to <name>.<timestamp>.bak rather than deleted.
@@ -9,15 +9,14 @@
 set -eu
 
 # Check the arguments before changing anything.
-usage() { echo "usage: $0 [--tools] [--apply-policy]"; }
-TOOLS='' POLICY=no
+usage() { echo "usage: $0 [--tools]"; }
+TOOLS=''
 case "$#:${1:-}" in
   1:-h | 1:--help) usage; exit 0 ;;
 esac
 for arg in "$@"; do
   case "$arg" in
     --tools) [ -z "$TOOLS" ] || { usage >&2; exit 2; }; TOOLS=1 ;;
-    --apply-policy) [ "$POLICY" = no ] || { usage >&2; exit 2; }; POLICY=yes ;;
     *) usage >&2; exit 2 ;;
   esac
 done
@@ -52,7 +51,7 @@ backup() {
 
 fail() { echo "$*" >&2; exit 1; }
 
-# Only cooperating installers share this lock. Close Codex before installing.
+# Only cooperating installers share this lock.
 case ${HOME:?} in /|*/|[!/]*) fail "Use an absolute home directory without a trailing slash." ;; esac
 LOCK="$HOME/.dotfiles-install.lock"
 (umask 077 && mkdir "$LOCK") || fail "Check for another installer before removing $LOCK."
@@ -141,9 +140,6 @@ link() {
   if link_matches "$1" "$2"; then
     action=keep
   elif [ -e "$2" ] || [ -L "$2" ]; then
-    if [ "$1" = claude/settings.json ] && [ "$POLICY" != yes ]; then
-      fail "Review Claude settings before replacing $2 with --apply-policy."
-    fi
     action=replace
     NEEDS_MOVE=yes
   fi
@@ -168,66 +164,10 @@ link shell/.zprofile        "$HOME/.zprofile"
 link shell/starship.toml    "$HOME/.config/starship.toml"
 link git/.gitconfig         "$HOME/.gitconfig"
 link git/.gitignore_global  "$HOME/.gitignore_global"
-link claude/settings.json   "$HOME/.claude/settings.json"
 link agents/AGENTS.md       "$HOME/.claude/CLAUDE.md"
 link agents/AGENTS.md       "$HOME/.codex/AGENTS.md"
 
 link ssh/config             "$HOME/.ssh/config"
-}
-
-# Verify the copy before moving a previous link. No parser is needed here.
-copy_settings() (
-  parent=${2%/*}
-  mkdir -p "$parent"
-  umask 077
-  stage=$(mktemp -d "$parent/.dotfiles-XXXXXXXX")
-  candidate="$stage/${2##*/}"
-  trap 'rm -f "$candidate"; rmdir "$stage"' EXIT
-  cp "$REPO/$1" "$candidate" || fail "Could not stage $2"
-  chmod 600 "$candidate"
-  cmp -s "$REPO/$1" "$candidate" || fail "Could not verify $2"
-
-  if [ "$3" != absent ]; then
-    [ -L "$2" ] && [ "$(readlink "$2" && printf .)" = "$3" ] ||
-      fail "Settings link changed during installation: $2"
-    backup "$2"
-  fi
-  # The directory form of ln reserves the exact basename without clobbering
-  # a file that arrived after preflight. The trap drops the staging name.
-  if ! ln "$candidate" "$parent/"; then
-    if [ "$3" != absent ]; then restore_backup "$2"; fi
-    fail "Could not publish $2"
-  fi
-  printf '%-45s <- %s (copied)\n' "$2" "$1"
-)
-
-# Collect an existing file for preflight. Clean installs need no parser.
-merge() { # merge <source> <target>
-  if [ "$PHASE" = copy ]; then
-    [ -n "$COPY" ] || return 0
-    copy_settings "$1" "$2" "$COPY"
-    return
-  fi
-  [ -f "$REPO/$1" ] || fail "Missing source $1"
-  parents "$2"
-  if [ -L "$2" ] || [ ! -e "$2" ]; then
-    COPY=absent
-    # Keep trailing newlines in the link text when comparing it after staging.
-    if [ -L "$2" ]; then
-      NEEDS_MOVE=yes
-      COPY=$(readlink "$2" && printf .)
-    fi
-  elif [ ! -f "$2" ]; then
-    fail "Expected a regular file at $2"
-  elif cmp -s "$REPO/$1" "$2"; then
-    printf '%-45s <- %s (up to date)\n' "$2" "$1"
-  else
-    TOML=$1 TOML_TARGET=$2
-  fi
-}
-
-settings() {
-merge codex/config.toml "$HOME/.codex/config.toml"
 }
 
 PLUGINS="$HOME/.zsh/plugins"
@@ -277,18 +217,11 @@ plugins() {
 PHASE=check
 NEEDS_MOVE=no
 plugins
-COPY='' TOML=''
 links
-settings
 if [ "$NEEDS_MOVE" = yes ]; then
   move_exclusive --check || fail "Backing up existing targets needs Python 3 with exclusive rename support."
 fi
-if [ -n "$TOML" ]; then
-  command -v python3 >/dev/null || fail "Existing settings need Python 3."
-  python3 -B "$REPO/lib/settings.py" "$STAMP" "$REPO/$TOML" "$TOML_TARGET"
-fi
-PHASE=copy
-settings
+PHASE=install
 chmod go-w "$REPO/ssh/config"
 [ -d "$HOME/.ssh" ] || (umask 077 && mkdir "$HOME/.ssh")
 links

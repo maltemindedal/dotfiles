@@ -14,7 +14,7 @@ In scope:
 
 - `install.sh`, for example unsafe file permissions, unquoted paths, or commands that run untrusted input.
 - The shell and Git configuration in `shell/` and `git/`, for example settings that weaken SSH signing or expose data.
-- Agent policy, startup hooks, skills, settings merges, diagnostics and the pasted cloud script.
+- Agent policy, startup hooks, skills, diagnostics and the pasted cloud script.
 - GitHub administration, including unintended targets or weakened protections.
 - Secrets or personal data committed to the repository by mistake.
 

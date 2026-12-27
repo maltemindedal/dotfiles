@@ -1,6 +1,6 @@
 # Dotfiles
 
-Shell and Git configuration for macOS (zsh) and Windows (PowerShell), and agent configuration for Claude Code and Codex on macOS.
+Shell and Git configuration for macOS (zsh) and Windows (PowerShell), plus shared instructions and skills for Claude Code and Codex.
 
 ## Overview
 
@@ -20,16 +20,15 @@ Optional CLI tools (Starship, fzf, zoxide, fd, eza, bat, Vite+, uv, gh) extend t
 ```sh
 git clone https://github.com/maltemindedal/dotfiles ~/Developer/dotfiles
 cd ~/Developer/dotfiles
-# Close Codex first. Review the agent settings below.
 ./install.sh --tools
 exec zsh
 ```
 
-`install.sh` creates the symlinks for the shell, Git and Claude Code config and the global agent instructions, links the `resolve-issue` skill for Claude Code and Codex and the `dotfiles` command in `~/.local/bin`, merges the Codex settings into `~/.codex/config.toml`, sets up SSH commit signing (appending the signer to `~/.ssh/allowed_signers` and setting `gpg.ssh.allowedSignersFile` only if `~/.gitconfig.local` and its active includes leave it unset), fetches pinned zsh plugin revisions and, with `--tools`, installs the optional Homebrew tools. [Set up Vite+ separately](docs/getting-started.md) to manage Node and pnpm. It is idempotent and can be re-run after `git pull`. A real file already at a link's location, such as an existing `~/.zshrc`, is moved aside to `<name>.<timestamp>.bak`. Moving an existing target to a backup requires Python 3 with `ctypes` and filesystem support for exclusive rename. A fresh install needs neither for links. The installer verifies new links and tries to restore the previous target if a link fails and its path is vacant. Before replacing a regular Codex file, the installer verifies both the staged settings and a private copy of the original. It publishes that copy under the same backup naming scheme. If that backup name is taken, the installer adds a number before `.bak`. Restoring the private signing key is a manual step. The equivalent manual steps are in [Getting started](docs/getting-started.md).
+`install.sh` creates the symlinks for the shell and Git config and the global agent instructions, links the `resolve-issue` skill for Claude Code and Codex and the `dotfiles` command in `~/.local/bin`, sets up SSH commit signing (appending the signer to `~/.ssh/allowed_signers` and setting `gpg.ssh.allowedSignersFile` only if `~/.gitconfig.local` and its active includes leave it unset), fetches pinned zsh plugin revisions and, with `--tools`, installs the optional Homebrew tools. [Set up Vite+ separately](docs/getting-started.md) to manage Node and pnpm. It is idempotent and can be re-run after `git pull`. A real file already at a link's location, such as an existing `~/.zshrc`, is moved aside to `<name>.<timestamp>.bak`. Moving an existing target to a backup requires Python 3 with `ctypes` and filesystem support for exclusive rename. A fresh install needs neither for links. The installer verifies new links and tries to restore the previous target if a link fails and its path is vacant. If that backup name is taken, the installer adds a number before `.bak`. Restoring the private signing key is a manual step. The equivalent manual steps are in [Getting started](docs/getting-started.md).
 
-A first copy of the Codex settings uses a private staging file and requires hard links on the destination filesystem. The installer clears inherited Git repository variables before making changes. It checks both signing files before changing settings and again before writing. A read error stops installation. It checks the pinned revision and tracked zsh scripts before moving each new plugin into place. It leaves existing plugin clones alone and warns about revision or script drift. Close Codex before installing. Existing Codex settings that differ from the tracked file need Python 3.9+ with `tomllib` (Python 3.11+) or `tomli`. The installer refuses ambiguous input and checks the planned merge before changing links. It updates just the Codex limit.
+The installer clears inherited Git repository variables before making changes. It checks both signing files before linking and again before writing. A read error stops installation. It checks the pinned revision and tracked zsh scripts before moving each new plugin into place. It leaves existing plugin clones alone and warns about revision or script drift.
 
-Review the [Claude settings](claude/settings.json) before first use. They disable the sandbox. Replacing local Claude settings requires `--apply-policy`. The installer rechecks link parents and Claude settings before replacement. The policy switch can clear a local deny list. See [recovery and policy review](docs/getting-started.md#recovery-and-policy-review).
+Claude Code and Codex settings stay local to each machine. **Before updating an older Mac checkout**, [preserve any linked Claude settings](docs/getting-started.md#local-agent-settings). The separate Claude cloud setup script still works.
 
 ### Windows
 
@@ -46,7 +45,7 @@ z <dir>     # zoxide directory jump
 reload      # exec zsh
 ```
 
-Run `dotfiles doctor` to check the live links, zsh plugins, managed settings, Git signing configuration, working tree and isolated zsh snapshot. It reports drift without repairing it. The command needs Python 3.9 or later and uses Python 3.11 or `tomli` for the Codex check.
+Run `dotfiles doctor` to check the live links, zsh plugins, Git signing configuration, working tree and isolated zsh snapshot. It reports drift without repairing it. The command needs Python 3.9 or later.
 
 Ask an agent to use [resolve-issue](.agents/skills/resolve-issue/SKILL.md) to take the next [ready-for-agent issue](docs/guides/github-labels.md#resolving-an-issue). Explicitly specify which GitHub actions it may take.
 
@@ -80,12 +79,10 @@ The complete list of aliases, keybindings and options is in the [zsh reference](
 ├── SECURITY.md         How to report a vulnerability
 ├── dotfiles            Diagnostics linked to ~/.local/bin/dotfiles
 ├── .agents/skills/     resolve-issue links to ~/.agents/skills/resolve-issue and ~/.claude/skills/resolve-issue
-├── lib/settings.py     Settings validation and safe replacement
 ├── install.sh          macOS installer (symlinks, plugins, optional tools)
 ├── .github/            Issue forms, pull request template and CI workflow
 ├── agents/             Shared instructions for Claude Code and Codex
-├── claude/             Claude Code settings and cloud setup script
-├── codex/              Codex settings, merged into ~/.codex/config.toml
+├── claude/             Claude Code cloud setup script
 ├── docs/               Documentation
 ├── git/                .gitconfig, Windows overlay, global gitignore
 ├── github/             Shared GitHub labels, branch ruleset and repo settings, and the scripts that apply them

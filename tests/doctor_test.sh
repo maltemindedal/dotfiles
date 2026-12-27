@@ -17,7 +17,7 @@ root="$TMP/repo"
 mkdir -p "$root/tests" "$HOME/.codex" "$HOME/.ssh"
 cp "$REPO/dotfiles" "$REPO/install.sh" "$root/"
 cp "$REPO/tests/snapshot_test.sh" "$root/tests/"
-cp -R "$REPO/lib" "$REPO/shell" "$REPO/git" "$REPO/ssh" "$REPO/agents" "$REPO/claude" "$REPO/codex" "$REPO/.agents" "$root/"
+cp -R "$REPO/lib" "$REPO/shell" "$REPO/git" "$REPO/ssh" "$REPO/agents" "$REPO/claude" "$REPO/.agents" "$root/"
 git init -q -b test/doctor "$root"
 git -C "$root" config status.branch true
 git -C "$root" add shell/.zshrc tests/snapshot_test.sh
@@ -51,19 +51,8 @@ sed -En 's|^[[:blank:]]*link[[:blank:]]+([^[:blank:]]+)[[:blank:]]+"\$HOME/([^"]
 git config -f "$HOME/.gitconfig.local" gpg.ssh.allowedSignersFile '~/.ssh/allowed_signers'
 printf '%s namespaces="git" %s\n' "$(git config -f "$root/git/.gitconfig" user.email)" \
   "$(git config -f "$root/git/.gitconfig" user.signingkey | sed 's/^key:://')" > "$HOME/.ssh/allowed_signers"
-cat > "$HOME/.codex/config.toml" <<'EOF'
-project_doc_max_bytes = 65536
-host = "private-value"
-[desktop]
-conversationDetailMode = "STEPS_COMMANDS"
-preventSleepWhileRunning = true
-[desktop.other]
-foo = true
-[desktop."quoted"]
-[desktop . spaced]
-[projects.example]
-trust_level = "trusted"
-EOF
+echo 'broken = [' > "$HOME/.codex/config.toml"
+ln -s missing "$HOME/.claude/settings.json"
 doctor="$HOME/.local/bin/dotfiles"
 for mode in test heavy; do
   if "$doctor" "$mode" -- touch "$TMP/ran" 2> "$TMP/usage"; then exit 1; fi
@@ -73,9 +62,6 @@ done
 baseline=0
 if "$doctor" doctor > "$TMP/out"; then
   echo "ok   healthy installation, including unrelated app state"
-elif [ "$(grep '^WARN' "$TMP/out")" = "WARN Codex unchecked (requires Python 3.11+ or tomli)" ]; then
-  baseline=1
-  echo "skip Codex comparison needs a TOML parser"
 else
   cat "$TMP/out"
   exit 1
@@ -145,8 +131,8 @@ for name in .claude .codex .ssh; do
   ln -s "$TMP/private-$name" "$HOME/$name"
 done
 if "$doctor" doctor > "$TMP/parents" 2>&1 ||
-   ! grep -q '^WARN ~/.claude/settings.json' "$TMP/parents" ||
-   ! grep -Eq '^WARN Codex (settings|unchecked)' "$TMP/parents" ||
+   ! grep -q '^WARN ~/.claude/CLAUDE.md' "$TMP/parents" ||
+   ! grep -q '^WARN ~/.codex/AGENTS.md' "$TMP/parents" ||
    ! grep -q '^WARN Git SSH' "$TMP/parents" ||
    grep -q 'private-' "$TMP/parents"; then
   echo "FAIL DIAG-05: linked parents should warn without printing their destinations"
@@ -168,7 +154,7 @@ for name in .ssh/allowed_signers .gitconfig.local; do
   mv "$HOME/$name" "$TMP/link-$(basename "$name")"
   mv "$TMP/private-override" "$HOME/$name"
 done
-echo "ok   DIAG-05: managed links, settings and signing files reject redirected paths"
+echo "ok   DIAG-05: managed links and signing files reject redirected paths"
 
 # Change only the formatting of a real declaration and remove its link.
 cp "$root/install.sh" "$TMP/original"
@@ -320,23 +306,14 @@ mv "$TMP/original" "$root/install.sh"
 if [ "$plugin_fails" -gt 0 ]; then exit 1; fi
 echo "ok   DIAG-06: both plugins match their pinned revision and scripts without running programs"
 
-mv "$HOME/.codex/config.toml" "$TMP/live.toml"
-ln -s "$root/codex/config.toml" "$HOME/.codex/config.toml"
-if "$doctor" doctor > "$TMP/linked"; then exit 1; fi
-grep -Eq '^WARN Codex (settings must be a regular file|unchecked)' "$TMP/linked"
-rm "$HOME/.codex/config.toml"
-mv "$TMP/live.toml" "$HOME/.codex/config.toml"
-
 touch "$root/private-local-path"
 ln -sfn "$root/agents/AGENTS.md" "$HOME/.zshrc"
-printf 'project_doc_max_bytes = "private-value"\n' > "$HOME/.codex/config.toml"
 printf '\ntouch "%s"\n' "$TMP/probe" >> "$root/shell/.zshrc"
 : > "$HOME/.ssh/allowed_signers"
 state() { (cd "$HOME" && find . -type f -exec cksum {} + | sort && readlink .zshrc); }
 state > "$TMP/before"
 if "$doctor" doctor > "$TMP/out" 2>&1; then echo "FAIL drift returned success"; exit 1; fi
 grep -q '^WARN ~/.zshrc' "$TMP/out"
-grep -Eq '^WARN Codex (tracked settings .*project_doc_max_bytes|unchecked)' "$TMP/out"
 grep -q '^WARN Git SSH' "$TMP/out"
 grep -q '^WARN Working tree' "$TMP/out"
 grep -q '^WARN Local changes to shell/.zshrc (snapshot skipped)' "$TMP/out"

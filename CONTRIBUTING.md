@@ -15,7 +15,7 @@ Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT
 
    `tests/check.sh` runs `zsh -n` on `.zshrc` and `.zprofile`, parses `.gitconfig` and `.gitconfig.windows` with `git config -l`, runs every `tests/*_test.sh` suite (each in a temp `$HOME` with stubs and no network), and runs `tests/lint.sh`, which fails on commits made on `main`, checks the commit subjects on your branch and rejects `/Users/` and `/home/` paths under `shell/`, `git/`, `ssh/`, `agents/`, `claude/`, `codex/` and `github/`. It shows the output of any check that fails. Run a check on its own, such as `sh tests/zshrc_test.sh`, to see every case.
 
-   For full coverage use Python 3.11+, jq, zsh, Git and OpenSSH with a private test socket. Python 3.9 with `tomli` also supports the settings checks. The gate runs up to four checks at once and prints their results in the order above. Set `DOTFILES_TEST_JOBS=1 sh tests/check.sh` to run sequentially, or choose a limit from 1 to 16. Each check has its own captured output. The gate shows `skip` and `NOTE` lines even when a suite succeeds. A line starting with the word `FAIL` fails the check even if the command exits successfully. All checks finish even when one fails.
+   For full coverage use Python 3.11+, jq, zsh, Git and OpenSSH with a private test socket. The gate runs up to four checks at once and prints their results in the order above. Set `DOTFILES_TEST_JOBS=1 sh tests/check.sh` to run sequentially, or choose a limit from 1 to 16. Each check has its own captured output. The gate shows `skip` and `NOTE` lines even when a suite succeeds. A line starting with the word `FAIL` fails the check even if the command exits successfully. All checks finish even when one fails.
 
 3. Run `.agents/skills/verify-dotfiles/scripts/verify.sh all` for the PR evidence. Record the revision, checks, failures, skips and relevant notes. CI runs the same script with `VERIFY_STRICT=1`, which fails on skips. CI is advisory. If it cannot run, run `VERIFY_STRICT=1 .agents/skills/verify-dotfiles/scripts/verify.sh all` locally instead. Complete missing checks for affected features before activation. Call out SSH, agent permission and GitHub policy changes for owner review.
 4. When you change what `install.sh` or `.zshrc` does, add or update a case in `tests/`.
@@ -23,7 +23,7 @@ Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT
 
 ## Activation
 
-Only the owner activates reviewed changes from a clean stable checkout. Preserve the previous revision and private backups first. The live links change as soon as the checkout changes. Use `reload` and `dotfiles doctor` only for the authorised live smoke test. Follow [Getting started](docs/getting-started.md#recovery-and-policy-review) to reconcile settings or restore a file. Reverting a commit cannot restore host settings, Windows copies, remote policies or the separately pasted cloud script.
+Only the owner activates reviewed changes from a clean stable checkout. Preserve the previous revision and private backups first. The live links change as soon as the checkout changes. Use `reload` and `dotfiles doctor` only for the authorised live smoke test. Follow [Getting started](docs/getting-started.md#recovery) to restore a file. Reverting a commit cannot restore host settings, Windows copies, remote policies or the separately pasted cloud script.
 
 ## Conventions
 
@@ -43,7 +43,6 @@ Coordinate edits to shared files. Update these together.
 - Keep `links()` declarative. Use one `link source "$HOME/target"` per line with simple relative paths. If the syntax changes, update `dotfiles`, `tests/doctor_test.sh` and `tests/docs_test.sh` together.
 - Keep `plugins()` declarative too, with one `plugin name revision` per line and a full commit ID. If the syntax or the rules in `plugin_matches` change, update `dotfiles`, `tests/doctor_test.sh` and step 3 of `docs/getting-started.md` together.
 - A link target in `install.sh`: `links_ok` and the link and backup counts in `tests/install_test.sh`, step 2 of `docs/getting-started.md`, the layouts in `docs/architecture/overview.md` and `README.md`, and `docs/guides/windows-setup.md` for files Windows also uses.
-- A merged file in `install.sh` (`merge`): the merge cases in `tests/install_test.sh`, the `cp -n` line in step 2 of `docs/getting-started.md`, the `merged into` line in `docs/architecture/overview.md` and the `README.md` layout. Track only keys the user sets, not keys the app writes itself.
 - The `brew install` list: the identical string in `tests/install_test.sh` and `docs/getting-started.md`, plus the optional-tool lists in `README.md` and `docs/reference/zsh.md`.
 - `claude/cloud-setup.sh`: `tests/claude_cloud_setup_test.sh`.
 - `.github/workflows/verify.yml` or the strict verifier command: each other and `tests/workflow_test.sh`.
@@ -51,9 +50,8 @@ Coordinate edits to shared files. Update these together.
 - `github/labels.tsv` or `github/sync-labels.sh`: `tests/sync_labels_test.sh` and `docs/guides/github-labels.md` (the test checks its label table against `labels.tsv`).
 - `github/ruleset.json`, `github/repo-settings.json` or `github/sync-settings.sh`: `tests/sync_settings_test.sh`, `docs/guides/github-settings.md` (the test checks it names every rule and setting) and the ruleset design decision in `docs/architecture/overview.md`.
 - `agents/AGENTS.md`: the matching heredoc in `claude/cloud-setup.sh` (the test compares them byte for byte).
-- The `attribution` or `includeCoAuthoredBy` values in `claude/settings.json`: the jq filter in `disable_attribution` in `claude/cloud-setup.sh`.
 - The check list in `CONTRIBUTING.md`: `.github/pull_request_template.md`.
 - A new doc: its Diátaxis section in `docs/README.md` and the Documentation table in `README.md`.
 - The table layout of `docs/reference/*.md`, steps 2 and 4 of `docs/getting-started.md` or the layout in `docs/architecture/overview.md`: the parsing in `tests/docs_test.sh`, which checks those tables against the config.
 - **Vendored files stay verbatim.** `shell/starship.toml` is Starship's plain-text-symbols preset (pinned at `tests/fixtures/starship-plain-text-symbols.toml`), then a marker line and the `claude_cost` and `claude_model` symbols. `tests/starship_test.sh` fails on any other change. To refresh it, update the fixture with `starship preset plain-text-symbols`, then the file. Verify the source revision and refresh `LICENSE.starship` and the README reference together. `CODE_OF_CONDUCT.md` is Contributor Covenant 3.0 with only the reporting contact filled in.
-- Keep the installer, `lib/settings.py`, `dotfiles` and their tests aligned. The installer owns only the root limit in `codex/config.toml`. Review policy changes before `--apply-policy`.
+- Keep local agent settings out of the installer and `dotfiles doctor`. Test that both leave existing settings alone.

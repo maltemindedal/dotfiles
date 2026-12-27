@@ -1,3 +1,0 @@
-# install.sh merges this limit into ~/.codex/config.toml. Leave desktop preferences to Codex.
-# Codex cuts project AGENTS.md files off at this size; the 32 KiB default truncates larger guides.
-project_doc_max_bytes = 65536

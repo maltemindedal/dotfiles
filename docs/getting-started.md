@@ -1,6 +1,6 @@
 # Getting started (macOS)
 
-This tutorial sets up zsh, the Starship prompt, Git with SSH commit signing, and the Claude Code and Codex config on a fresh macOS machine. It takes about 10 to 15 minutes, most of it waiting for Homebrew.
+This tutorial sets up zsh, the Starship prompt, Git with SSH commit signing, and shared agent instructions and skills on a fresh macOS machine. It takes about 10 to 15 minutes, most of it waiting for Homebrew.
 
 ## Prerequisites
 
@@ -8,7 +8,7 @@ This tutorial sets up zsh, the Starship prompt, Git with SSH commit signing, and
 - [Homebrew](https://brew.sh) installed at `/opt/homebrew` (Apple Silicon default). `shell/.zshrc` hard-codes this prefix for completions. `shell/.zprofile`, linked as `~/.zprofile`, runs Homebrew's `shellenv` command, so you can skip the commands the Homebrew installer prints under "Next steps".
 - `git` (ships with Xcode Command Line Tools).
 
-> Close Codex and review the Claude settings before running `./install.sh --tools` from the stable checkout. The manual steps below cover a fresh installation. `cp -n` leaves existing files unchanged.
+> Run `./install.sh --tools` from the stable checkout. The manual steps below cover a fresh installation. On an older Mac, [check for a linked Claude settings file](#local-agent-settings) before updating the checkout.
 
 ## 1. Clone the repository
 
@@ -23,7 +23,7 @@ You can clone the repository anywhere. The rest of this tutorial uses `$PWD`, so
 
 Run the manual block from the checkout after reviewing the agent policies. It skips links to the intended files and stops at other occupied destinations, including dangling links. Earlier links can remain. Inspect any conflict, keep a private backup under an unused name and rerun the block when ready.
 
-The installer backs up existing files and directories automatically. If a backup with the same timestamp exists, the installer tries `.1.bak`, `.2.bak` and so on. This also applies to merged settings. Moving an existing target aside requires Python 3 with `ctypes`. The installer checks for the helper before changing settings. Both backup and recovery use exclusive rename. If the filesystem lacks support or another writer claims the chosen name, installation stops. Check both paths before retrying. Fresh links need no helper.
+The installer backs up existing files and directories automatically. If a backup with the same timestamp exists, the installer tries `.1.bak`, `.2.bak` and so on. Moving an existing target aside requires Python 3 with `ctypes`. The installer checks for the helper before changing links. Both backup and recovery use exclusive rename. If the filesystem lacks support or another writer claims the chosen name, installation stops. Check both paths before retrying. Fresh links need no helper.
 
 The installer checks each new link. If linking fails after a backup, it tries to restore the original file, directory or link when the path is vacant. If another file or link has appeared, it stops and reports the backup path. Check both paths before retrying.
 
@@ -53,7 +53,6 @@ The installer checks each new link. If linking fails after a backup, it tries to
   link_new "$PWD/shell/starship.toml" ~/.config/starship.toml
   link_new "$PWD/git/.gitconfig" ~/.gitconfig
   link_new "$PWD/git/.gitignore_global" ~/.gitignore_global
-  link_new "$PWD/claude/settings.json" ~/.claude/settings.json
   link_new "$PWD/agents/AGENTS.md" ~/.claude/CLAUDE.md
   link_new "$PWD/agents/AGENTS.md" ~/.codex/AGENTS.md
   [ -d ~/.ssh ] || mkdir -m 700 ~/.ssh
@@ -64,34 +63,23 @@ The installer checks each new link. If linking fails after a backup, it tries to
 
 By default `ssh/config` makes every SSH connection use `~/.ssh/id_ed25519_git`, add it to the agent on first use and keep its passphrase in the login keychain. ssh refuses a config that group or others can write, hence the `chmod`.
 
-`claude/settings.json` holds Claude Code's permissions and sandbox settings, and turns off all commit and PR attribution, the session link included. Claude Code writes changes you make in `/config` through the link, so they show up in `git status`. The repo does not track `~/.claude/settings.local.json`.
-
 `agents/AGENTS.md` holds the global agent instructions. Claude Code reads it as `~/.claude/CLAUDE.md` and Codex as `~/.codex/AGENTS.md`, so both agents get the same text.
 
 `git pull` in the repo updates your live config through the symlinks. There is no sync step.
 
-The Codex config is not linked, because the Codex app writes its own state and host paths into it. On a new Mac, copy it into place:
+### Local agent settings
 
-```sh
-mkdir -p ~/.codex
-cp -n "$PWD/codex/config.toml" ~/.codex/config.toml
-```
+Manage `~/.claude/settings.json` and `~/.codex/config.toml` on each machine. The installer and doctor ignore both files. Existing Codex limits stay as they are.
 
-`cp -n` leaves an existing file alone. `install.sh` merges the repo's settings into it and backs up the old file to `<name>.<timestamp>.bak` before writing any changes.
+Older installations linked `~/.claude/settings.json` to `claude/settings.json` in the checkout. Close Claude Code and check with `readlink ~/.claude/settings.json`. If it points there, preserve the contents **before pulling**. Copy the file through the link to a new private file outside the checkout, verify the copy with `cmp`, then move the old link to an unused backup name and put the verified copy at `~/.claude/settings.json` with mode `600`. Review the permissions and sandbox options before restarting Claude Code.
 
-For Codex, the installer sets only `project_doc_max_bytes` to 65536. Manage desktop preferences in Codex. The installer leaves them alone and `dotfiles doctor` ignores them.
+If the link already dangles, recover the contents from a private backup or the last installed Git revision that contained `claude/settings.json`. Git can only recover committed changes. Leave regular files and unrelated links alone.
 
-### Recovery and policy review
-
-Review `claude/settings.json`. It disables the sandbox. A fresh install links it, and future pulls change it immediately. Replacing an existing Claude settings file needs explicit approval. The installer rechecks parent directories and Claude settings before linking. If local Claude settings appear after the initial check, installation stops unless you authorised replacement. Earlier changes can remain. Compare both files privately. Only then add `--apply-policy` to the install command. It replaces the whole file, including any local deny list, and keeps the original as a backup.
-
-Changed Codex settings need Python 3.11+, or Python 3.9+ with `tomli` installed for the selected interpreter. The installer updates a decimal root integer or inserts it above the file. It refuses unsupported syntax and checks the parsed result. Unknown fields survive. A malformed file stops installation.
+### Recovery
 
 Only one installer may run per home. Close apps and editors first. The lock cannot stop an app writing between the last check and replacement. If an interruption leaves `~/.dotfiles-install.lock`, confirm no installer is running and remove only the empty directory with `rmdir ~/.dotfiles-install.lock`.
 
-For a first copy, the installer stages the file privately in the destination directory and checks its contents before moving an existing link. It uses a hard link to publish the complete file without replacing a newly arrived target. If publication fails after moving a link, it tries to restore the link while the target is vacant. Check the target and any reported backup before retrying.
-
-The installer validates the planned edit before publishing it. For a changed regular file it writes and checks both versions in a private directory. It publishes the verified original as a numbered backup and replaces the live file in one rename. If the filesystem cannot create a hard link for the backup, the original stays in place. A later failure can leave earlier changes in place. Keep the output private. To recover, close writers, check for newer edits, move the current target aside to an unused name and restore the corresponding verified backup at its original path. Preserve links as links and keep every signer entry. Run `dotfiles doctor` to review drift before retrying.
+A later failure can leave earlier changes in place. Keep the output private. To recover, close writers, check for newer edits, move the current target aside to an unused name and restore the corresponding backup at its original path. Preserve links as links and keep every signer entry. Run `dotfiles doctor` to review drift before retrying.
 
 ## 3. Install the zsh plugins
 
@@ -168,7 +156,7 @@ alias gs               # prints gs='git status'
 git config user.name   # prints Malte Mindedal
 ```
 
-Run `dotfiles doctor` from any directory to check the installed links, both zsh plugins, managed settings, Git SSH signing configuration and signer entry, working tree and isolated shell snapshot. It checks the checkout that contains the command, even when a Git hook supplies another repository or index. It warns about linked parent directories and symlinks at `~/.ssh/allowed_signers` or `~/.gitconfig.local`. An unsafe local Git include stops the check before Git runs. It reports changed keys without printing their values or listing local filenames from Git. Run `git status --short` privately in the dotfiles checkout to inspect those paths. A warning about the installer link or plugin list means the declarations need review before you can rely on that check. A plugin warning means the directory is missing or linked, its revision differs from the pin or a tracked `*.zsh` file has changed. An untracked `*.zsh` or compiled `*.zwc` file also counts, and so does a linked directory, because zsh can run them. Changed documentation and other untracked files do not. It skips the snapshot if its script or `shell/.zshrc` differs from the committed version. It exits 1 on drift or an incomplete check. It uses Python 3.9 or later and needs Python 3.11 or the `tomli` module to read TOML. It never signs a commit or repairs files. The signing check can warn until you finish step 6. Use a regular signers file with an absolute path or a `~/` path that Git expands. The check rejects relative paths so that changing directory cannot change the result.
+Run `dotfiles doctor` from any directory to check the installed links, both zsh plugins, Git SSH signing configuration and signer entry, working tree and isolated shell snapshot. It checks the checkout that contains the command, even when a Git hook supplies another repository or index. It warns about linked parent directories and symlinks at `~/.ssh/allowed_signers` or `~/.gitconfig.local`. An unsafe local Git include stops the check before Git runs. It omits local filenames from Git. Run `git status --short` privately in the dotfiles checkout to inspect those paths. A warning about the installer link or plugin list means the declarations need review before you can rely on that check. A plugin warning means the directory is missing or linked, its revision differs from the pin or a tracked `*.zsh` file has changed. An untracked `*.zsh` or compiled `*.zwc` file also counts, and so does a linked directory, because zsh can run them. Changed documentation and other untracked files do not. It skips the snapshot if its script or `shell/.zshrc` differs from the committed version. It exits 1 on drift or an incomplete check. It uses Python 3.9 or later. It never signs a commit or repairs files. The signing check can warn until you finish step 6. Use a regular signers file with an absolute path or a `~/` path that Git expands. The check rejects relative paths so that changing directory cannot change the result.
 
 ## 6. Set up commit signing
 
@@ -179,9 +167,9 @@ printf '%s namespaces="git" %s\n' "$(git config -f git/.gitconfig user.email)" \
   "$(git config -f git/.gitconfig user.signingkey | sed 's/^key:://')"
 ```
 
-That command prints the signer line. `install.sh` appends it to `~/.ssh/allowed_signers` when that file lacks the identical line, and keeps every other line, so add the line by hand only if you skip the script. The installer checks `~/.ssh/allowed_signers` and `~/.gitconfig.local` before changing settings and again before writing. It stops if either path is a symlink or a read fails. Close other writers first. If the second check fails, earlier changes can remain. Inspect both paths and their parent directories before retrying.
+That command prints the signer line. `install.sh` appends it to `~/.ssh/allowed_signers` when that file lacks the identical line, and keeps every other line, so add the line by hand only if you skip the script. The installer checks `~/.ssh/allowed_signers` and `~/.gitconfig.local` before changing links and again before writing. It stops if either path is a symlink or a read fails. Close other writers first. If the second check fails, earlier changes can remain. Inspect both paths and their parent directories before retrying.
 
-`git log --show-signature` uses the file selected by `gpg.ssh.allowedSignersFile`. The installer sets that key only if `~/.gitconfig.local` and its active includes leave it unset. An invalid included file stops installation before any settings or links change. Check conditional includes in each relevant repository before installing. The installer only sees conditions active where you run it. To set the default manually when the key is absent, run the following command.
+`git log --show-signature` uses the file selected by `gpg.ssh.allowedSignersFile`. The installer sets that key only if `~/.gitconfig.local` and its active includes leave it unset. An invalid included file stops installation before any links change. Check conditional includes in each relevant repository before installing. The installer only sees conditions active where you run it. To set the default manually when the key is absent, run the following command.
 
 ```sh
 git config --file ~/.gitconfig.local gpg.ssh.allowedSignersFile '~/.ssh/allowed_signers'

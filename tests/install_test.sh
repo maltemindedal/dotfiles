@@ -92,7 +92,6 @@ links_ok() { # links_ok <home>: every target is a symlink into the repo
     [ "$(readlink "$1/.config/starship.toml")" = "$REPO/shell/starship.toml" ] &&
     [ "$(readlink "$1/.gitconfig")" = "$REPO/git/.gitconfig" ] &&
     [ "$(readlink "$1/.gitignore_global")" = "$REPO/git/.gitignore_global" ] &&
-    [ "$(readlink "$1/.claude/settings.json")" = "$REPO/claude/settings.json" ] &&
     [ "$(readlink "$1/.claude/CLAUDE.md")" = "$REPO/agents/AGENTS.md" ] &&
     [ "$(readlink "$1/.codex/AGENTS.md")" = "$REPO/agents/AGENTS.md" ] &&
     [ "$(readlink "$1/.ssh/config")" = "$REPO/ssh/config" ]
@@ -141,7 +140,7 @@ done
 # --- Fresh install ---
 H=$(new_home fresh)
 check "fresh: exits 0" run_install "$H"
-check "fresh: links all twelve targets into the repo" links_ok "$H"
+check "fresh: links all eleven targets into the repo" links_ok "$H"
 for name in zsh-autosuggestions zsh-syntax-highlighting; do
   pin=$(awk -v name="$name" '$1 == "plugin" && $2 == name {print $3}' "$INSTALL")
   check "fresh: full revision for $name" test "${#pin}" = 40
@@ -151,15 +150,17 @@ for name in zsh-autosuggestions zsh-syntax-highlighting; do
   check "fresh: publishes $name" test -f "$H/.zsh/plugins/$name/$name.zsh"
 done
 check "fresh: does not run brew" [ "$(count '^brew' "$H.log")" -eq 0 ]
-check "fresh: prints one line per link" [ "$(count ' -> ' "$H.out")" -eq 12 ]
+check "fresh: prints one line per link" [ "$(count ' -> ' "$H.out")" -eq 11 ]
 check "fresh: on stderr, only the missing signing key notice" [ "$(cat "$H.err")" = "$NO_KEY" ]
 check "fresh: creates ~/.ssh readable only by its owner" test "$(ls -ld "$H/.ssh" | cut -c1-10)" = drwx------
 check "fresh: writes allowed_signers with the signer from git/.gitconfig" [ "$(cat "$H/.ssh/allowed_signers")" = "$SIGNER" ]
 # shellcheck disable=SC2088  # Git expands the literal tilde when reading a path.
 check "fresh: sets allowedSignersFile in ~/.gitconfig.local" \
   [ "$(real_git "$H" config -f "$H/.gitconfig.local" --get gpg.ssh.allowedSignersFile)" = '~/.ssh/allowed_signers' ]
-check "fresh: copies the Codex config" cmp -s "$H/.codex/config.toml" "$REPO/codex/config.toml"
-check "fresh: raises the Codex project doc limit" grep -qx 'project_doc_max_bytes = 65536' "$H/.codex/config.toml"
+check "HOME-02: no Claude settings" test ! -e "$H/.claude/settings.json"
+check "HOME-02: no Claude settings link" test ! -L "$H/.claude/settings.json"
+check "HOME-02: no Codex settings" test ! -e "$H/.codex/config.toml"
+check "HOME-02: no Codex settings link" test ! -L "$H/.codex/config.toml"
 check "fresh: leaves ~/.cursor alone" test ! -e "$H/.cursor"
 real_git "$H" init -q "$H/repo"
 check "installed: a new repo ignores .DS_Store through the global ignore" \
@@ -177,7 +178,6 @@ check "rerun: links unchanged" links_ok "$H"
 check "rerun: does not fetch again" [ "$(count ' fetch --quiet' "$H.log")" -eq 2 ]
 check "PLUGIN-02: clean checkouts need no review" test "$(count 'Review local plugin' "$H.err")" -eq 0
 check "rerun: reports plugins already present" [ "$(count 'already present' "$H.out")" -eq 2 ]
-check "rerun: leaves the copied Codex config up to date" [ "$(count '(up to date)$' "$H.out")" -eq 1 ]
 check "rerun: makes no backups" [ "$(count 'backed up' "$H.out")" -eq 0 ]
 check "rerun: adds no second signer" [ "$(cat "$H/.ssh/allowed_signers")" = "$SIGNER" ]
 check "rerun: keeps allowedSignersFile" grep -q 'gpg.ssh.allowedSignersFile (kept)$' "$H.out"
@@ -188,34 +188,12 @@ check "plugins: keeps a custom revision" run_install "$H"
 check "plugins: reports drift" grep -q 'Review local plugin zsh-autosuggestions' "$H.err"
 check "plugins: never resets an existing clone" files_are custom "$H/.zsh/plugins/zsh-autosuggestions/.git/revision"
 
-# Reuse this copy for the recovery check and later merge fixtures.
+# Exercise recovery using a clean fixture checkout.
 FIX="$TMP/fixture-repo"
 mkdir "$FIX"
-cp -R "$REPO/lib" "$REPO/git" "$REPO/ssh" "$REPO/shell" "$REPO/claude" \
-  "$REPO/agents" "$REPO/codex" "$REPO/.agents" "$REPO/dotfiles" "$REPO/install.sh" "$FIX/"
+cp -R "$REPO/lib" "$REPO/git" "$REPO/ssh" "$REPO/shell" \
+  "$REPO/agents" "$REPO/.agents" "$REPO/dotfiles" "$REPO/install.sh" "$FIX/"
 
-parser=no
-if env -i HOME="$H" PATH="$BIN:$SYS" python3 -c 'import importlib.util as u
-assert u.find_spec("tomllib") or u.find_spec("tomli")' 2>/dev/null; then
-  parser=yes
-fi
-if [ "$parser" = yes ]; then
-# --- Codex owns desktop preferences, including nested theme settings ---
-cat > "$H/.codex/config.toml" <<'EOF'
-project_doc_max_bytes = 65536
-
-[desktop]
-conversationDetailMode = "STEPS_COMMANDS"
-preventSleepWhileRunning = true
-
-[desktop.appearanceDarkChromeTheme]
-contrast = 60
-EOF
-cp "$H/.codex/config.toml" "$H.desktop"
-check "desktop: exits 0" run_install "$H"
-check "desktop: preserves Codex preferences and themes" cmp -s "$H.desktop" "$H/.codex/config.toml"
-
-# CFG-01: an assignment inside a note belongs to the app.
 H=$(new_home ownership)
 # Doctor must see a clean checkout even when the developer has pending edits.
 mkdir "$FIX/tests"
@@ -242,69 +220,36 @@ INSTALL="$FIX/install.sh"
 installed_doctor() {
   env -i PATH="$PATH" HOME="$H" "$H/.local/bin/dotfiles" doctor > "$H.doctor"
 }
-mkdir -p "$H/.codex"
-cat > "$H/.codex/config.toml" <<'TOML'
-note = """
-project_doc_max_bytes = 12
-
-end"""
-"project_doc_max_bytes" = 1  # keep this
-[desktop]
-project_doc_max_bytes = 3
-TOML
-cp "$H/.codex/config.toml" "$H.original"
-sed 's/ = 1  #/ = 65536  #/' "$H/.codex/config.toml" > "$H.want"
-check "CFG-01: accepts a quoted key and multiline note" run_install "$H"
-check "CFG-01: changes only the root integer" cmp -s "$H.want" "$H/.codex/config.toml"
-check "CFG-01: installed doctor exits successfully" installed_doctor
-check "CFG-01: doctor agrees with the settings" test "$(count '^ok  .*tracked settings' "$H.doctor")" -eq 1
+mkdir -p "$H/.codex" "$H/.claude"
+echo original > "$H/.zshrc"
+echo 'project_doc_max_bytes = 1' > "$H/.codex/config.toml"
+echo '{"permissions":{"deny":["private-value"]}}' > "$H/.claude/settings.json"
+check "AUTH-01: reject the retired switch" status_is 2 run_install "$H" --apply-policy
+check "AUTH-01: no links before argument validation" files_are original "$H/.zshrc"
+check "CFG-01: install alongside local settings" run_install "$H"
+check "CFG-01: doctor accepts local settings" installed_doctor
 check "CFG-01: rerun succeeds" run_install "$H"
 check "CFG-01: rerun needs no backup" test "$(count 'backed up' "$H.out")" -eq 0
+check "CFG-01: keep local limit" files_are 'project_doc_max_bytes = 1' "$H/.codex/config.toml"
+check "AUTH-01: keep local policy" files_are '{"permissions":{"deny":["private-value"]}}' "$H/.claude/settings.json"
+check "HOME-01: only back up the shell file" test "$(find "$H" -name '*.bak' | wc -l)" -eq 1
 
-# Restore from the actual backup, then verify both drift and recovery.
-mv "$H/.codex/config.toml" "$H.updated"
-cp -p "$H"/.codex/config.toml.*.bak "$H/.codex/config.toml"
-check "HOME-06: restore the original bytes" cmp -s "$H.original" "$H/.codex/config.toml"
-check "HOME-06: doctor detects restored settings" status_is 1 installed_doctor
-check "HOME-06: name the drifted key" grep -q '^WARN Codex tracked settings .*project_doc_max_bytes' "$H.doctor"
-check "HOME-06: reapply the approved change" run_install "$H"
-check "HOME-06: recover the verified bytes" cmp -s "$H.updated" "$H/.codex/config.toml"
+# Restore the actual shell backup, then verify both drift and recovery.
+mv "$H/.zshrc" "$H.updated"
+cp -p "$H"/.zshrc.*.bak "$H/.zshrc"
+check "HOME-06: restore the original bytes" files_are original "$H/.zshrc"
+check "HOME-06: doctor detects restored file" status_is 1 installed_doctor
+check "HOME-06: name the drifted link" grep -q '^WARN ~/.zshrc' "$H.doctor"
+check "HOME-06: reinstall" run_install "$H"
+check "HOME-06: recover the verified link" test "$(readlink "$H.updated")" = "$(readlink "$H/.zshrc")"
 check "HOME-06: doctor accepts the recovered installation" installed_doctor
 INSTALL="$REPO/install.sh"
 
-else
-  echo 'skip Codex merge requires Python 3.11+ or tomli'
-fi
-
-# CFG-02: no change anywhere, including earlier link and merge targets.
-H=$(new_home invalid)
-mkdir -p "$H/.codex"
-echo 'model = "local"' > "$H/.codex/config.toml"
-echo local > "$H/.zshrc"
 refuse() {
   before=$(tree "$H")
   check "$1: rejects input" status_is 1 run_install "$H"
   check "$1: preserves home" test "$(tree "$H")" = "$before"
 }
-if [ "$parser" = no ]; then
-  echo 'model = "local"' > "$H/.codex/config.toml"
-  refuse "CFG-02: missing parser"
-fi
-echo 'broken = [' > "$H/.codex/config.toml"
-refuse "CFG-02: invalid TOML"
-printf '%s\n' 'project_doc_max_bytes = 1' 'project_doc_max_bytes = 2' > "$H/.codex/config.toml"
-refuse "CFG-02: duplicate TOML key"
-
-# Local Claude settings are policy. Replacing them needs the switch and keeps a backup.
-H=$(new_home policy)
-mkdir "$H/.claude"
-echo '{"permissions":{"deny":["private-value"]}}' > "$H/.claude/settings.json"
-refuse "AUTH-01: policy change needs approval"
-check "AUTH-01: names the switch" grep -q -- '--apply-policy' "$H.err"
-check "AUTH-01: approved update" run_install "$H" --apply-policy
-check "AUTH-01: links the approved settings" test "$(readlink "$H/.claude/settings.json")" = "$REPO/claude/settings.json"
-check "AUTH-01: keeps the replaced policy as a backup" \
-  files_are '{"permissions":{"deny":["private-value"]}}' "$H"/.claude/settings.json.*.bak
 H=$(new_home partial-plugin)
 mkdir -p "$H/.zsh/plugins/zsh-autosuggestions"
 refuse "plugins: missing startup file"
@@ -389,61 +334,20 @@ check "signers: rerun adds no duplicate" \
   files_are 'other@example.invalid namespaces="git" ssh-ed25519 AAAAother
 '"$SIGNER" "$H/.ssh/allowed_signers"
 
-# --- The Codex config is merged into the live file ---
-# The tracked Codex file owns one integer. Host tables stay byte-identical.
 chmod g+w,o+w "$FIX/ssh/config"
 INSTALL="$FIX/install.sh"
-baks() { find "$1" -name '*.bak' | wc -l | tr -d ' '; }
-
-if [ "$parser" = yes ]; then
-H=$(new_home merge)
-mkdir -p "$H/.codex" "$H/.cursor"
+H=$(new_home invalid)
+mkdir -p "$H/.codex" "$H/.claude" "$H/.cursor"
 echo '{"version": 1}' > "$H/.cursor/cli-config.json"
-LIVE_TOML='notify = ["/Users/me/notify", "turn-ended"]
-model = "old-model"
-
-[desktop]
-mode = "queue"
-old = 1
-
-[marketplaces.x]
-source = "/Users/me/x"
-
-[projects."/Users/me/repo"]
-trust_level = "trusted"'
-printf '%s\n' "$LIVE_TOML" > "$H/.codex/config.toml"
-chmod 600 "$H/.codex/config.toml"
-check "merge: exits 0" run_install "$H"
-check "merge: adds the root limit and preserves all host text" \
-  files_are "project_doc_max_bytes = 65536
-$LIVE_TOML" "$H/.codex/config.toml"
-check "merge: makes the linked ssh config writable only by its owner" only_owner_writes "$FIX/ssh/config"
-check "merge: keeps the Codex config readable only by its owner" \
-  test "$(ls -l "$H/.codex/config.toml" | cut -c1-10)" = -rw-------
-check "merge: keeps the old Codex config as a backup" files_are "$LIVE_TOML" "$H"/.codex/config.toml.*.bak
-check "merge: reports one backup" [ "$(count 'backed up' "$H.out")" -eq 1 ]
-check "merge: leaves an existing Cursor config alone" files_are '{"version": 1}' "$H/.cursor/cli-config.json"
-cp "$H/.codex/config.toml" "$H.toml"
-BAKS=$(baks "$H")
-check "merge rerun: exits 0" run_install "$H"
-check "merge rerun: leaves the Codex config byte-identical" cmp -s "$H/.codex/config.toml" "$H.toml"
-check "merge rerun: makes no new backup" [ "$(baks "$H")" -eq "$BAKS" ]
-
-H=$(new_home merge-tables-only)
-mkdir -p "$H/.codex"
-printf '%s\n' '[projects."/Users/me/repo"]' 'trust_level = "trusted"' > "$H/.codex/config.toml"
-check "merge, no live top-level keys: exits 0" run_install "$H"
-check "merge, no live top-level keys: puts the tracked keys above the first table" \
-  files_are 'project_doc_max_bytes = 65536
-[projects."/Users/me/repo"]
-trust_level = "trusted"' "$H/.codex/config.toml"
-
-echo '[desktop]' >> "$FIX/codex/config.toml"
-refuse "CFG-02: unsupported tracked table"
-fi
+echo 'broken = [' > "$H/.codex/config.toml"
+ln -s missing "$H/.claude/settings.json"
+check "CFG-02: ignore invalid local settings" run_install "$H"
+check "CFG-02: leave malformed TOML untouched" files_are 'broken = [' "$H/.codex/config.toml"
+check "CFG-02: preserve a dangling Claude link" test "$(readlink "$H/.claude/settings.json")" = missing
+check "existing: makes the linked ssh config writable only by its owner" only_owner_writes "$FIX/ssh/config"
+check "existing: leaves Cursor config alone" files_are '{"version": 1}' "$H/.cursor/cli-config.json"
 
 # A fresh install needs only these commands. The PATH holds no Python and no jq.
-cp "$REPO/codex/config.toml" "$FIX/codex/config.toml"
 mkdir "$TMP/stubs-minimal"
 for c in sh cat rmdir readlink dirname basename date mkdir mv ln cp cmp awk rm chmod grep tail mktemp; do ln -s "$(command -v "$c")" "$TMP/stubs-minimal/$c"; done
 cp "$TMP/stubs/git" "$TMP/stubs-minimal/git"
@@ -451,61 +355,7 @@ H=$(new_home minimal)
 BIN="$TMP/stubs-minimal" SYS="$TMP/stubs-minimal"
 check "minimal PATH: exits 0" run_install "$H"
 BIN="$TMP/stubs" SYS=/usr/bin:/bin
-check "minimal PATH: installs the Codex config" grep -qx 'project_doc_max_bytes = 65536' "$H/.codex/config.toml"
 INSTALL="$REPO/install.sh"
-
-# Fail or race the copy after preflight. Use the same entry point as a fresh install.
-mkdir "$TMP/copy-stubs"
-cat > "$TMP/copy-stubs/cp" <<'STUB'
-#!/bin/sh
-for target do :; done
-case $HOME in
-  */copy-short|*/copy-linked) echo partial > "$target"; exit 1 ;;
-  */copy-wrong) echo partial > "$target"; exit 0 ;;
-  */copy-race)
-    echo concurrent > "$HOME/.codex/config.toml"
-    ;;
-  */copy-changed)
-    /bin/ln -sfn changed "$HOME/.codex/config.toml"
-    ;;
-esac
-exec /bin/cp "$@"
-STUB
-cat > "$TMP/copy-stubs/ln" <<'STUB'
-#!/bin/sh
-case $HOME in */copy-publish) exit 1 ;; esac
-exec /bin/ln "$@"
-STUB
-chmod +x "$TMP/copy-stubs/cp" "$TMP/copy-stubs/ln"
-BIN="$TMP/copy-stubs:$TMP/stubs"
-for scenario in short wrong; do
-  H=$(new_home "copy-$scenario")
-  check "HOME-02: rejects a $scenario copy" status_is 1 run_install "$H"
-  check "HOME-02: no partial settings or staging files" empty_dir "$H/.codex"
-done
-H=$(new_home copy-race)
-check "HOME-02: refuses a concurrent creation" status_is 1 run_install "$H"
-check "HOME-02: keeps the concurrent file" files_are concurrent "$H/.codex/config.toml"
-H=$(new_home copy-changed)
-mkdir "$H/.codex"
-ln -s previous "$H/.codex/config.toml"
-check "HOME-02: rejects a changed link" status_is 1 run_install "$H"
-check "HOME-02: leaves the changed link in place" test "$(readlink "$H/.codex/config.toml" || true)" = changed
-H=$(new_home copy-publish)
-mkdir "$H/.codex"
-ln -s previous "$H/.codex/config.toml"
-check "HOME-02: failed publication" status_is 1 run_install "$H"
-check "HOME-02: restores the old link" test "$(readlink "$H/.codex/config.toml" || true)" = previous
-H=$(new_home copy-linked)
-mkdir "$H/.codex"
-ln -s previous "$H/.codex/config.toml"
-check "HOME-02: failed copy over a link" status_is 1 run_install "$H"
-check "HOME-02: previous link still in place" test "$(readlink "$H/.codex/config.toml" || true)" = previous
-BIN="$TMP/stubs"
-check "HOME-02: retry after a failed copy" run_install "$H"
-check "HOME-02: exact copy after retry" cmp -s "$REPO/codex/config.toml" "$H/.codex/config.toml"
-check "HOME-02: private copy" test "$(ls -l "$H/.codex/config.toml" | cut -c1-10)" = -rw-------
-check "HOME-02: retry preserves original link" test -L "$H"/.codex/config.toml.*.bak
 
 # Change later destinations while the installer creates earlier links.
 mkdir "$TMP/link-stubs"
@@ -524,9 +374,8 @@ STUB
 chmod +x "$TMP/link-stubs/ln"
 BIN="$TMP/link-stubs:$TMP/stubs"
 H=$(new_home late-policy)
-check "AUTH-02: stop for a new Claude policy" status_is 1 run_install "$H"
+check "AUTH-02: install alongside a new Claude policy" run_install "$H"
 check "AUTH-02: leave the new policy in place" files_are local "$H/.claude/settings.json"
-check "AUTH-02: report the approval switch" grep -q -- '--apply-policy' "$H.err"
 H=$(new_home late-parent)
 mkdir "$H/other"
 check "AUTH-02: reject a new parent link" status_is 1 run_install "$H"
@@ -561,11 +410,11 @@ for scenario in race wrong; do
   fi
 done
 BIN="$TMP/stubs"
-H=$(new_home newline-policy)
-mkdir "$H/.claude"
-ln -s "$REPO/claude/settings.json
-" "$H/.claude/settings.json"
-refuse "AUTH-02: trailing newline changes the Claude link"
+H=$(new_home newline-link)
+ln -s "$REPO/shell/.zshrc
+" "$H/.zshrc"
+check "relink: replace a link with a trailing newline" run_install "$H"
+check "relink: verify the exact target" links_ok "$H"
 
 # --- Existing symlinks are replaced ---
 H=$(new_home relink)
@@ -591,21 +440,19 @@ echo 'my gitconfig' > "$H/.gitconfig"
 mkdir "$H/.gitignore_global"
 echo 'my file' > "$H/.gitignore_global/inside"
 echo '{"theme": "dark"}' > "$H/.claude/settings.json"
-refuse "AUTH-01: protect local Claude policy"
-check "existing: exits 0" run_install "$H" --apply-policy
-check "existing: links all twelve targets into the repo" links_ok "$H"
+check "existing: exits 0" run_install "$H"
+check "existing: links all eleven targets into the repo" links_ok "$H"
 check "existing: keeps the old ~/.zshrc as a backup" grep -qsx 'my zshrc' "$H"/.zshrc.*.bak
 check "existing: keeps the old ~/.zprofile as a backup" grep -qsx 'my zprofile' "$H"/.zprofile.*.bak
 check "existing: keeps the old ~/.gitconfig as a backup" grep -qsx 'my gitconfig' "$H"/.gitconfig.*.bak
 check "existing: moves a directory out of the way intact" test -f "$H"/.gitignore_global.*.bak/inside
-check "existing: keeps the old ~/.claude/settings.json as a backup" \
-  grep -qsx '{"theme": "dark"}' "$H"/.claude/settings.json.*.bak
+check "existing: leaves Claude settings in place" files_are '{"theme": "dark"}' "$H/.claude/settings.json"
 check "existing: preserves the old command" grep -qsx original "$H"/.local/bin/dotfiles.*.bak
 check "existing: leaves an unrelated agents command in place" grep -qsx previous "$H/.local/bin/agents"
 check "existing: leaves personal Claude rules in place" grep -qsx personal "$H/.claude/rules/before-a-pr.md"
 check "existing: preserves the Codex skill" grep -qsx saved "$H"/.agents/skills/resolve-issue.*.bak
 check "existing: preserves the Claude skill" grep -qsx personal "$H"/.claude/skills/resolve-issue.*.bak/SKILL.md
-check "existing: reports each backup" [ "$(count 'backed up' "$H.out")" -eq 8 ]
+check "existing: reports each backup" [ "$(count 'backed up' "$H.out")" -eq 7 ]
 check "existing: rerun makes no further backups" run_install "$H"
 check "existing: rerun reports no backups" [ "$(count 'backed up' "$H.out")" -eq 0 ]
 
@@ -653,17 +500,13 @@ done
 BIN="$TMP/stubs"
 
 # A second backup within the same second must leave every earlier file intact.
-if [ "$parser" = yes ]; then
 H=$(new_home collision)
-mkdir -p "$H/.codex" "$TMP/fixed-clock"
+mkdir "$TMP/fixed-clock"
 printf '%s\n' '#!/bin/sh' 'echo 20260101010101' > "$TMP/fixed-clock/date"
 chmod +x "$TMP/fixed-clock/date"
 echo original > "$H/.zshrc"
 echo earlier > "$H/.zshrc.20260101010101.bak"
 ln -s absent "$H/.zshrc.20260101010101.1.bak"
-echo 'model = "local"' > "$H/.codex/config.toml"
-echo previous > "$H/.codex/config.toml.20260101010101.bak"
-echo reserved > "$H/.codex/config.toml.20260101010101.new"
 ln -s absent "$H/.gitignore_global"
 mkdir "$H/.gitignore_global.20260101010101.bak"
 BIN="$TMP/fixed-clock:$TMP/stubs"
@@ -672,13 +515,9 @@ BIN="$TMP/stubs"
 check "collision: leaves earlier backup intact" files_are earlier "$H/.zshrc.20260101010101.bak"
 check "collision: preserves dangling link" test -L "$H/.zshrc.20260101010101.1.bak"
 check "collision: saves current file" files_are original "$H/.zshrc.20260101010101.2.bak"
-check "collision: preserves original config backup" files_are previous "$H/.codex/config.toml.20260101010101.bak"
-check "collision: saves pre-merge config" files_are 'model = "local"' "$H/.codex/config.toml.20260101010101.1.bak"
-check "collision: preserves existing temporary path" files_are reserved "$H/.codex/config.toml.20260101010101.new"
 check "collision: leaves existing directory empty" empty_dir "$H/.gitignore_global.20260101010101.bak"
 check "collision: backs up a symlink beside a directory" test -L "$H/.gitignore_global.20260101010101.1.bak"
 
-fi
 
 # --- A relative invocation ignores CDPATH ---
 # With CDPATH exported, `cd dotfiles` can land in another directory of the same name

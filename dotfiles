@@ -9,10 +9,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
-from settings import differences, tomllib
-
 ROOT = Path(__file__).resolve().parent
 HOME = Path.home()
 
@@ -74,24 +70,6 @@ def signing_configured():
                     and any(line.rstrip(b"\r\n") == expected for line in stream))
     except (OSError, ValueError, subprocess.CalledProcessError):
         return False
-
-
-def codex_settings():
-    if not tomllib:
-        return check("Codex unchecked (requires Python 3.11+ or tomli)", False)
-    try:
-        expected = tomllib.loads((ROOT / "codex/config.toml").read_text())
-        live = HOME / ".codex/config.toml"
-        if not direct_parents(live):
-            return check("Codex settings directory must not be a link", False)
-        if live.is_symlink() or not live.is_file():
-            return check("Codex settings must be a regular file", False)
-        actual = tomllib.loads(live.read_text())
-    except (OSError, ValueError):
-        return check("Codex settings missing or invalid", False)
-    changed = list(differences(actual, expected))
-    detail = " (" + ", ".join(changed) + ")" if changed else ""
-    return check(f"Codex tracked settings{detail}", not changed)
 
 
 def snapshot():
@@ -239,7 +217,6 @@ def doctor():
     for name, revision in plugins:
         failures += check(f"{name} scripts match the pinned revision", plugin_matches(name, revision))
 
-    failures += codex_settings()
     failures += check("Git SSH commit signing configuration and signer", signing_configured())
 
     try:
